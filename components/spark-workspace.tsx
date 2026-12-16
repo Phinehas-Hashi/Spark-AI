@@ -290,7 +290,7 @@ export default function SparkWorkspace() {
           <div className="top-actions">
             <div className="system-status"><span className="status-dot" /> Secure session</div>
             <button className="icon-button help-button" aria-label="Help"><CircleHelp size={18} /></button>
-            <button className="top-avatar" title="Sign out" onClick={async () => { const { signOut } = await import("firebase/auth"); const { getFirebaseAuth } = await import("@/lib/firebase/client"); await signOut(getFirebaseAuth()); }}>S</button>
+            <button className="top-avatar" title="Sign out" onClick={async () => { sessionStorage.removeItem("sparkai:privileged:" + user.uid); const { signOut } = await import("firebase/auth"); const { getFirebaseAuth } = await import("@/lib/firebase/client"); await signOut(getFirebaseAuth()); }}>S</button>
           </div>
         </header>
 
