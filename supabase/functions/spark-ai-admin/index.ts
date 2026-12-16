@@ -42,6 +42,7 @@ Deno.serve(async(req:Request)=>{
    if(!founder)return reply({error:"Only the Founder can invite workspace administrators."},403);if(!verified)return reply({error:"Verify your email before inviting a member."},403);
    const target=typeof body.email==="string"?body.email.trim().toLowerCase():"",role=body.role==="member"?"member":"admin";
    if(target.length>320||!/^\S+@\S+\.\S+$/.test(target))return reply({error:"Enter a valid email address."},400);if(target===email)return reply({error:"You cannot invite your own Founder account."},400);
+   const expired=await db.from("workspace_invitations").update({status:"expired",updated_at:new Date().toISOString()}).eq("workspace_key","spark-ai").eq("status","pending").ilike("email",target).lte("expires_at",new Date().toISOString());if(expired.error)throw expired.error;
    const ex=await db.from("workspace_members").select("member_uid").eq("workspace_key","spark-ai").ilike("email",target).maybeSingle();if(ex.error)throw ex.error;if(ex.data)return reply({error:"This email already belongs to a workspace member."},409);
    const ins=await db.from("workspace_invitations").insert({workspace_key:"spark-ai",email:target,role,status:"pending",invited_by_uid:uid}).select("id,email,role,status,expires_at,created_at").single();
    if(ins.error){if(ins.error.code==="23505")return reply({error:"A pending invitation already exists for this email."},409);throw ins.error}
@@ -53,13 +54,6 @@ Deno.serve(async(req:Request)=>{
    if(!founder)return reply({error:"Only the Founder can revoke invitations."},403);const id=typeof body.invitationId==="string"?body.invitationId:"";if(!/^[0-9a-f-]{36}$/i.test(id))return reply({error:"Invalid invitation."},400);
    const r=await db.from("workspace_invitations").update({status:"revoked",updated_at:new Date().toISOString()}).eq("id",id).eq("workspace_key","spark-ai").eq("status","pending").select("id,email").maybeSingle();if(r.error)throw r.error;if(!r.data)return reply({error:"Pending invitation not found."},404);
    const a=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,action:"invitation_revoked",metadata:{invitation_id:id,email:r.data.email}});if(a.error)throw a.error;return reply({revoked:true});
-  }
-  if(action==="set_member_status"){
-   if(!founder)return reply({error:"Only the Founder can change member status."},403);const targetEmail=typeof body.email==="string"?body.email.trim().toLowerCase():"",status=body.status==="suspended"?"suspended":body.status==="active"?"active":"";
-   if(!targetEmail||!status)return reply({error:"Provide a member email and valid status."},400);if(targetEmail===email)return reply({error:"Founder access cannot be changed here."},403);
-   const t=await db.from("workspace_members").select("member_uid,email,role").eq("workspace_key","spark-ai").ilike("email",targetEmail).maybeSingle();if(t.error)throw t.error;if(!t.data||t.data.role==="founder")return reply({error:"Workspace member not found or protected."},404);
-   const u=await db.from("workspace_members").update({status,updated_at:new Date().toISOString()}).eq("member_uid",t.data.member_uid).eq("workspace_key","spark-ai").select("email,role,status").single();if(u.error)throw u.error;
-   const a=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,action:status==="suspended"?"member_suspended":"member_reactivated",target_uid:t.data.member_uid,metadata:{email:t.data.email,role:t.data.role}});if(a.error)throw a.error;return reply({member:u.data});
   }
   if(action==="list_audit"){
    if(!founder)return reply({error:"Only the Founder can view the workspace audit log."},403);const r=await db.from("workspace_audit_log").select("id,actor_uid,action,target_uid,metadata,created_at").eq("workspace_key","spark-ai").order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return reply({events:r.data??[]});
