@@ -26,6 +26,52 @@ Deno.serve(async(request:Request)=>{
  const db=createClient(url,secret,clientOptions as Parameters<typeof createClient>[2]);
  const action=typeof body.action==="string"?body.action:"";
  try{
+  if(action==="bootstrap_founder"){
+   const match=/^Bearer ([A-Za-z0-9._~-]+)$/.exec(request.headers.get("authorization")??"");
+   if(!match)return reply({error:"Your session has expired. Sign in again."},401);
+   let claims:Record<string,unknown>;
+   try{
+    const verified=await jwtVerify(match[1],jwks,{issuer,audience:FIREBASE_PROJECT_ID,algorithms:["RS256"],clockTolerance:5});
+    claims=verified.payload as Record<string,unknown>;
+   }catch{return reply({error:"Your session has expired. Sign in again."},401);}
+   const tokenUid=typeof claims.sub==="string"?claims.sub:"";
+   const tokenEmail=typeof claims.email==="string"?claims.email.trim().toLowerCase():"";
+   if(tokenUid!==uid||claims.email_verified!==true||tokenEmail!=="phinehaseregae1@gmail.com"){
+    return reply({error:"This verified account is not authorized for the initial Founder claim."},403);
+   }
+   const {data:existingFounder,error:founderError}=await db.from("workspace_members")
+    .select("member_uid,email,display_name,role,status")
+    .eq("workspace_key","spark-ai").eq("role","founder").maybeSingle();
+   if(founderError)throw founderError;
+   if(existingFounder){
+    if(existingFounder.member_uid!==uid)return reply({error:"Workspace Founder ownership has already been claimed."},409);
+    if(existingFounder.status!=="active")return reply({error:"Founder access is not active. Contact workspace support."},403);
+    return reply({founder:{email:existingFounder.email,displayName:existingFounder.display_name,role:"founder",status:"active"},alreadyClaimed:true});
+   }
+   const {data:existingMember,error:memberError}=await db.from("workspace_members")
+    .select("member_uid,role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();
+   if(memberError)throw memberError;
+   if(existingMember)return reply({error:"This account already has a workspace membership and cannot self-promote."},409);
+   const displayName=typeof claims.name==="string"?claims.name.trim().slice(0,120):"";
+   const {data:member,error:insertError}=await db.from("workspace_members").insert({
+    workspace_key:"spark-ai",member_uid:uid,email:tokenEmail,display_name:displayName,role:"founder",status:"active"
+   }).select("email,display_name,role,status").single();
+   if(insertError){
+    if(insertError.code==="23505"){
+     const {data:raceWinner,error:raceError}=await db.from("workspace_members").select("member_uid,email,display_name,role,status").eq("workspace_key","spark-ai").eq("role","founder").maybeSingle();
+     if(raceError)throw raceError;
+     if(raceWinner?.member_uid===uid&&raceWinner.status==="active")return reply({founder:{email:raceWinner.email,displayName:raceWinner.display_name,role:"founder",status:"active"},alreadyClaimed:true});
+     return reply({error:"Workspace Founder ownership has already been claimed."},409);
+    }
+    throw insertError;
+   }
+   const {error:auditError}=await db.from("workspace_audit_log").insert({
+    workspace_key:"spark-ai",actor_uid:uid,action:"founder_bootstrapped",target_uid:uid,
+    metadata:{role:"founder",email_verified:true,source:"firebase_id_token"}
+   });
+   if(auditError)throw auditError;
+   return reply({founder:member,alreadyClaimed:false},201);
+  }
   if(action==="get_settings"){
    const {data,error}=await db.from("workspace_settings").select("workspace_name,theme,default_model,notifications,updated_at").eq("owner_uid",uid).maybeSingle();
    if(error)throw error;
