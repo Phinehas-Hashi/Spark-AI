@@ -73,9 +73,12 @@ Deno.serve(async(request:Request)=>{
    return reply({founder:member,alreadyClaimed:false},201);
   }
   if(action==="get_settings"){
-   const {data,error}=await db.from("workspace_settings").select("workspace_name,theme,default_model,notifications,updated_at").eq("owner_uid",uid).maybeSingle();
-   if(error)throw error;
-   return reply({settings:data??{workspace_name:"Spark AI Workspace",theme:"dark",default_model:"nvidia/nemotron-3.5-lightning-free",notifications:{securityAlerts:true,usageAlerts:true,productUpdates:false},updated_at:null}});
+   const [{data,error},{data:preferences,error:preferencesError}]=await Promise.all([
+    db.from("workspace_settings").select("workspace_name,theme,default_model,notifications,updated_at").eq("owner_uid",uid).maybeSingle(),
+    db.from("user_preferences").select("display_name,response_style,tone,language,density,updated_at").eq("owner_uid",uid).maybeSingle()
+   ]);
+   if(error)throw error;if(preferencesError)throw preferencesError;
+   return reply({settings:data??{workspace_name:"Spark AI Workspace",theme:"dark",default_model:"nvidia/nemotron-3.5-lightning-free",notifications:{securityAlerts:true,usageAlerts:true,productUpdates:false},updated_at:null},profile:{displayName:preferences?.display_name??""},personalization:{responseStyle:preferences?.response_style??"balanced",tone:preferences?.tone??"professional",language:preferences?.language??"auto",density:preferences?.density??"comfortable"},preferencesUpdatedAt:preferences?.updated_at??null});
   }
   if(action==="save_settings"){
    const workspaceName=typeof body.workspaceName==="string"?body.workspaceName.trim():"";
@@ -88,7 +91,16 @@ Deno.serve(async(request:Request)=>{
    const record={owner_uid:uid,workspace_name:workspaceName,theme:"dark",default_model:defaultModel,notifications,updated_at:new Date().toISOString()};
    const {data,error}=await db.from("workspace_settings").upsert(record,{onConflict:"owner_uid"}).select("workspace_name,theme,default_model,notifications,updated_at").single();
    if(error)throw error;
-   return reply({settings:data});
+   const profileName=typeof body.profileDisplayName==="string"?body.profileDisplayName.trim().slice(0,60):null;
+   const incomingPrefs=body.personalization&&typeof body.personalization==="object"&&!Array.isArray(body.personalization)?body.personalization as Record<string,unknown>:null;
+   if(profileName!==null||incomingPrefs){
+    const {data:existing,error:existingError}=await db.from("user_preferences").select("display_name,response_style,tone,language,density").eq("owner_uid",uid).maybeSingle();if(existingError)throw existingError;
+    const valid=(value:unknown,allowed:string[],fallback:string)=>typeof value==="string"&&allowed.includes(value)?value:fallback;
+    const record={owner_uid:uid,display_name:profileName??existing?.display_name??"",response_style:valid(incomingPrefs?.responseStyle,["concise","balanced","detailed"],existing?.response_style??"balanced"),tone:valid(incomingPrefs?.tone,["professional","friendly"],existing?.tone??"professional"),language:valid(incomingPrefs?.language,["auto","en"],existing?.language??"auto"),density:valid(incomingPrefs?.density,["comfortable","compact"],existing?.density??"comfortable"),updated_at:new Date().toISOString()};
+    const {error:preferenceError}=await db.from("user_preferences").upsert(record,{onConflict:"owner_uid"});if(preferenceError)throw preferenceError;
+   }
+   const {data:preferences,error:preferencesError}=await db.from("user_preferences").select("display_name,response_style,tone,language,density,updated_at").eq("owner_uid",uid).maybeSingle();if(preferencesError)throw preferencesError;
+   return reply({settings:data,profile:{displayName:preferences?.display_name??""},personalization:{responseStyle:preferences?.response_style??"balanced",tone:preferences?.tone??"professional",language:preferences?.language??"auto",density:preferences?.density??"comfortable"},preferencesUpdatedAt:preferences?.updated_at??null});
   }
   if(action==="get_usage"){
    const today=new Date().toISOString().slice(0,10),monthStart=today.slice(0,7)+"-01",start=new Date(Date.now()-29*86400000).toISOString().slice(0,10);
