@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useSparkAuth } from "@/components/auth-provider";
 import AuthScreen from "@/components/auth-screen";
 import KnowledgeBase from "@/components/knowledge-base";
@@ -58,6 +59,8 @@ export default function SparkWorkspace() {
   const [mobileNav, setMobileNav] = useState(false);
   const [prompt, setPrompt] = useState("");
   const { user, loading: authLoading, configurationError } = useSparkAuth();
+  const router = useRouter();
+  const [privilegedCheckDone, setPrivilegedCheckDone] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [conversations, setConversations] = useState<Array<{id:string;title:string;last_message_at?:string;created_at?:string;updated_at?:string}>>([]);
   const [historyQuery, setHistoryQuery] = useState("");
@@ -70,6 +73,30 @@ export default function SparkWorkspace() {
     body: () => ({ conversationId, model: selectedModel }),
   }), [user, conversationId, selectedModel]);
   const { messages, sendMessage, setMessages, status, error, stop } = useChat({ transport });
+
+  useEffect(() => {
+    if (!user) { setPrivilegedCheckDone(false); return; }
+    let live = true;
+    const marker = sessionStorage.getItem("sparkai:privileged:" + user.uid);
+    if (marker === "verified") { setPrivilegedCheckDone(true); return; }
+    async function checkPrivilegedRoute() {
+      try {
+        const token = await user!.getIdToken();
+        const response = await fetch("/api/admin/workspace?view=workspace", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+        if (!live) return;
+        if (response.ok) {
+          const data = await response.json();
+          if (data.member?.role === "founder" || data.member?.role === "admin") {
+            router.replace("/private-access");
+            return;
+          }
+        }
+      } catch { /* Standard workspace remains available to non-privileged accounts. */ }
+      if (live) setPrivilegedCheckDone(true);
+    }
+    void checkPrivilegedRoute();
+    return () => { live = false; };
+  }, [user, router]);
 
   useEffect(() => {
     let active = true;
@@ -143,7 +170,7 @@ export default function SparkWorkspace() {
     return () => { cancelled = true; };
   }, [user, active, modelHubRefreshKey]);
 
-  if (authLoading) return <main className="auth-shell"><div className="auth-loading">Loading secure workspace…</div></main>;
+  if (authLoading || (user && !privilegedCheckDone)) return <main className="auth-shell"><div className="auth-loading">Checking secure workspace access…</div></main>;
   if (configurationError) return <main className="auth-shell"><div className="auth-panel"><h1>Authentication setup required.</h1><p>{configurationError}</p></div></main>;
   if (!user) return <AuthScreen />;
 

@@ -34,7 +34,7 @@ Deno.serve(async(req:Request)=>{
   }
   if(!active||(!founder&&!admin))return reply({error:"Workspace administration access is required."},403);
   if(action==="get_workspace"){
-   const {data:members,error}=await db.from("workspace_members").select("email,display_name,role,status,created_at,updated_at").eq("workspace_key","spark-ai").order("created_at");if(error)throw error;
+   const {data:members,error}=await db.from("workspace_members").select("member_uid,email,display_name,role,status,created_at,updated_at").eq("workspace_key","spark-ai").order("created_at");if(error)throw error;
    let invitations:unknown[]=[];if(founder){const r=await db.from("workspace_invitations").select("id,email,role,status,expires_at,created_at").eq("workspace_key","spark-ai").eq("status","pending").order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;invitations=r.data??[]}
    return reply({member:{email:m.email,role:m.role,status:m.status},members:members??[],invitations,permissions:{invite:founder,manageMembers:founder,viewAudit:founder}});
   }
@@ -54,6 +54,43 @@ Deno.serve(async(req:Request)=>{
    if(!founder)return reply({error:"Only the Founder can revoke invitations."},403);const id=typeof body.invitationId==="string"?body.invitationId:"";if(!/^[0-9a-f-]{36}$/i.test(id))return reply({error:"Invalid invitation."},400);
    const r=await db.from("workspace_invitations").update({status:"revoked",updated_at:new Date().toISOString()}).eq("id",id).eq("workspace_key","spark-ai").eq("status","pending").select("id,email").maybeSingle();if(r.error)throw r.error;if(!r.data)return reply({error:"Pending invitation not found."},404);
    const a=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,action:"invitation_revoked",metadata:{invitation_id:id,email:r.data.email}});if(a.error)throw a.error;return reply({revoked:true});
+  }
+  if(action==="set_member_status"){
+   if(!founder)return reply({error:"Only the Founder can change member status."},403);
+   const target=typeof body.memberUid==="string"?body.memberUid:"",status=body.status==="suspended"?"suspended":body.status==="active"?"active":"";
+   if(!target||target.length>128||!status)return reply({error:"A valid member and status are required."},400);
+   const current=await db.from("workspace_members").select("member_uid,email,role,status").eq("workspace_key","spark-ai").eq("member_uid",target).maybeSingle();if(current.error)throw current.error;
+   if(!current.data)return reply({error:"Workspace member not found."},404);
+   if(current.data.role==="founder")return reply({error:"Founder ownership cannot be suspended."},403);
+   if(current.data.status===status)return reply({updated:true,status});
+   const updated=await db.from("workspace_members").update({status,updated_at:new Date().toISOString()}).eq("workspace_key","spark-ai").eq("member_uid",target).neq("role","founder").select("member_uid,email,status").maybeSingle();if(updated.error)throw updated.error;
+   if(!updated.data)return reply({error:"Member status was not changed."},409);
+   const audit=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,target_uid:target,action:status==="suspended"?"member_suspended":"member_reactivated",metadata:{email:updated.data.email}});if(audit.error)throw audit.error;
+   return reply({updated:true,status});
+  }
+  if(action==="change_member_role"){
+   if(!founder)return reply({error:"Only the Founder can change workspace roles."},403);
+   const target=typeof body.memberUid==="string"?body.memberUid:"",role=body.role==="admin"?"admin":body.role==="member"?"member":"";
+   if(!target||target.length>128||!role)return reply({error:"A valid member and role are required."},400);
+   const current=await db.from("workspace_members").select("member_uid,email,role").eq("workspace_key","spark-ai").eq("member_uid",target).maybeSingle();if(current.error)throw current.error;
+   if(!current.data)return reply({error:"Workspace member not found."},404);
+   if(current.data.role==="founder")return reply({error:"Founder ownership cannot be changed here."},403);
+   const updated=await db.from("workspace_members").update({role,updated_at:new Date().toISOString()}).eq("workspace_key","spark-ai").eq("member_uid",target).neq("role","founder").select("member_uid,email,role").maybeSingle();if(updated.error)throw updated.error;
+   if(!updated.data)return reply({error:"Member role was not changed."},409);
+   const audit=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,target_uid:target,action:"member_role_changed",metadata:{email:updated.data.email,role}});if(audit.error)throw audit.error;
+   return reply({updated:true,role});
+  }
+  if(action==="remove_member"){
+   if(!founder)return reply({error:"Only the Founder can remove workspace membership."},403);
+   const target=typeof body.memberUid==="string"?body.memberUid:"";
+   if(!target||target.length>128)return reply({error:"A valid member is required."},400);
+   const current=await db.from("workspace_members").select("member_uid,email,role").eq("workspace_key","spark-ai").eq("member_uid",target).maybeSingle();if(current.error)throw current.error;
+   if(!current.data)return reply({error:"Workspace member not found."},404);
+   if(current.data.role==="founder")return reply({error:"Founder ownership cannot be removed."},403);
+   const removed=await db.from("workspace_members").delete().eq("workspace_key","spark-ai").eq("member_uid",target).neq("role","founder").select("member_uid,email").maybeSingle();if(removed.error)throw removed.error;
+   if(!removed.data)return reply({error:"Workspace membership was not removed."},409);
+   const audit=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,target_uid:target,action:"member_removed",metadata:{email:removed.data.email}});if(audit.error)throw audit.error;
+   return reply({removed:true,accountDeleted:false});
   }
   if(action==="list_audit"){
    if(!founder)return reply({error:"Only the Founder can view the workspace audit log."},403);const r=await db.from("workspace_audit_log").select("id,actor_uid,action,target_uid,metadata,created_at").eq("workspace_key","spark-ai").order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return reply({events:r.data??[]});
