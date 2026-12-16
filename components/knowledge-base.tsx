@@ -157,7 +157,7 @@ export default function KnowledgeBase() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not update retention.");
       setDocuments(current => current.map(item => item.id === doc.id ? { ...item, retention_expires_at: data.document.retention_expires_at } : item));
-      setNotice(value ? "Retention date updated." : "Automatic expiry cleared. This document remains until you delete it.");
+      setNotice(value ? "Retention date saved. Scheduled deletion will be enabled in a later release." : "Retention date cleared. This document remains until you delete it.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not update retention.");
     } finally {
@@ -255,7 +255,7 @@ export default function KnowledgeBase() {
             <div className="kb-doc-actions">
               <button onClick={() => void download(doc)} disabled={workingId === doc.id}><Download size={12}/> Download</button>
               <button className="danger" onClick={() => void remove(doc)} disabled={workingId === doc.id}><Trash2 size={12}/> Delete</button>
-              <label className="kb-retention"> <BookOpen size={12}/> Auto-expire
+              <label className="kb-retention"> <BookOpen size={12}/> Retention date
                 <input type="date" min={new Date().toISOString().slice(0,10)} max={new Date(Date.now()+730*86400000).toISOString().slice(0,10)} value={doc.retention_expires_at ? new Date(doc.retention_expires_at).toISOString().slice(0,10) : ""} onChange={event => void updateRetention(doc, event.target.value)} aria-label={`Retention date for ${doc.title}`}/>
               </label>
             </div>
