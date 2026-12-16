@@ -271,18 +271,20 @@ export default function SparkWorkspace() {
         </button>
 
         <div className="nav-scroll">
-          {["MAIN", "WORKSPACE", "GOVERNANCE", "MANAGE", "ADMIN"].map(section => (
-            <div className="nav-group" key={section}>
+          {["MAIN", "WORKSPACE", "GOVERNANCE", "MANAGE", "ADMIN"].map(section => {
+            const visibleItems = navigation.filter(item => item.section === section && (!item.privileged || workspaceRole === "founder" || workspaceRole === "admin"));
+            if (visibleItems.length === 0) return null;
+            return <div className="nav-group" key={section}>
               <p className="nav-label">{section}</p>
-              {navigation.filter(item => item.section === section && (!item.privileged || workspaceRole === "founder" || workspaceRole === "admin")).map(item => {
+              {visibleItems.map(item => {
                 const Icon = item.icon;
                 return <button key={item.label} className={`nav-item ${active === item.label ? "active" : ""}`} onClick={() => { setActive(item.label); setMobileNav(false); }}>
                   <Icon size={17} strokeWidth={1.8} /><span>{item.label}</span>
                 </button>;
               })}
               {section === "WORKSPACE" && active === "History" && <div className="history-list">{conversations.length === 0 ? <p className="nav-label">No saved conversations yet</p> : conversations.map(item => <button key={item.id} className="nav-item" onClick={() => void openConversation(item.id)}><MessageSquare size={15}/><span>{item.title || "New conversation"}</span></button>)}</div>}
-            </div>
-          ))}
+            </div>;
+          })}
         </div>
 
         <div className="sidebar-bottom">
