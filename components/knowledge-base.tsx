@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSparkAuth } from "@/components/auth-provider";
 import { extractScannedPdfText } from "@/lib/knowledge/pdf-ocr";
+import { embedTexts, KNOWLEDGE_EMBEDDING_MODEL } from "@/lib/knowledge/embeddings";
 import { Activity, BookOpen, CheckCircle2, Clock3, Download, FileText, FolderOpen, Search, Trash2, UploadCloud, XCircle } from "lucide-react";
 
 type KnowledgeDocument = {
@@ -29,6 +30,7 @@ type SearchResult = {
   section_title: string | null;
   chunk_index: number;
   rank: number;
+  match_type?: "keyword" | "semantic" | "hybrid";
 };
 
 function formatSize(bytes: number) {
@@ -85,8 +87,16 @@ export default function KnowledgeBase() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Document upload failed.");
-      setNotice(`Added “${data.document?.title || file.name}” to your Knowledge Base.`);
+      setNotice(`Added “${data.document?.title || file.name}”. Preparing semantic indexing…`);
       await loadDocuments();
+      if (data.document?.id) {
+        try {
+          const indexed = await indexDocumentEmbeddings(data.document.id);
+          setNotice(`Document ready. ${indexed} passages now have local semantic embeddings.`);
+        } catch (embeddingError) {
+          setNotice(`Document is ready for keyword search, but semantic indexing could not finish: ${embeddingError instanceof Error ? embeddingError.message : "local model unavailable"}`);
+        }
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Document upload failed.");
       await loadDocuments();
@@ -95,19 +105,66 @@ export default function KnowledgeBase() {
     }
   };
 
+  const indexDocumentEmbeddings = async (documentId: string) => {
+    let totalSaved = 0;
+    let firstBatch = true;
+    while (true) {
+      const pendingResponse = await fetch("/api/knowledge/embeddings", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${await token()}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "pending", documentId }),
+      });
+      const pendingData = await pendingResponse.json();
+      if (!pendingResponse.ok) throw new Error(pendingData.error || "Could not prepare semantic indexing.");
+      const chunks = Array.isArray(pendingData.chunks) ? pendingData.chunks as Array<{ id: string; content: string }> : [];
+      if (!chunks.length) break;
+      if (firstBatch) {
+        setNotice("Loading the free local embedding model. The first download may take a little while…");
+        firstBatch = false;
+      }
+      const vectors = await embedTexts(chunks.map(chunk => chunk.content), (completed, total) => {
+        setNotice(`Generating local semantic embeddings: ${totalSaved + completed} passages processed in this batch of ${total}…`);
+      });
+      for (let offset = 0; offset < chunks.length; offset += 25) {
+        const batch = chunks.slice(offset, offset + 25).map((chunk, index) => ({
+          chunkId: chunk.id,
+          vector: vectors[offset + index],
+        }));
+        const saveResponse = await fetch("/api/knowledge/embeddings", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${await token()}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "save", documentId, model: KNOWLEDGE_EMBEDDING_MODEL, embeddings: batch }),
+        });
+        const saveData = await saveResponse.json();
+        if (!saveResponse.ok) throw new Error(saveData.error || "Could not save semantic embeddings.");
+        totalSaved += Number(saveData.saved) || batch.length;
+      }
+      if (chunks.length < 100) break;
+    }
+    return totalSaved;
+  };
+
   const search = async () => {
     if (!query.trim() || !user) return;
     setWorkingId("search"); setError(""); setNotice("");
     try {
+      let embedding: number[] | undefined;
+      try {
+        setNotice("Preparing local semantic search…");
+        [embedding] = await embedTexts([query]);
+      } catch {
+        setNotice("Local semantic model is unavailable. Searching with keyword matching instead.");
+      }
       const response = await fetch("/api/knowledge/search", {
         method: "POST",
         headers: { Authorization: `Bearer ${await token()}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ query }),
+        body: JSON.stringify({ query, ...(embedding ? { embedding } : {}) }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Knowledge search failed.");
       setResults(Array.isArray(data.results) ? data.results : []);
       if (!data.results?.length) setNotice("No matching passages found in ready documents.");
+      else if (embedding) setNotice("Hybrid search completed using local semantic embeddings and keyword matching.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Knowledge search failed.");
     } finally {
@@ -219,7 +276,7 @@ export default function KnowledgeBase() {
         </label>
       </div>
 
-      <div className="kb-policy"><strong>Private preview storage.</strong> PDF, DOCX, TXT, Markdown and CSV · 20 MB maximum per file. Files are stored in a private bucket; retrieval is owner-scoped. Scanned PDF pages are read with English OCR in your browser (up to 20 scanned pages per file); the original PDF remains stored privately. Search currently uses English full-text matching; semantic vector search is a later enhancement.</div>
+      <div className="kb-policy"><strong>Private preview storage.</strong> PDF, DOCX, TXT, Markdown and CSV · 20 MB maximum per file. Files are stored in a private bucket; retrieval is owner-scoped. Scanned PDF pages are read with English OCR in your browser (up to 20 scanned pages per file). Semantic embeddings are generated in your browser using a free model; only the resulting vectors are stored for private hybrid retrieval. The model is downloaded from Hugging Face and cached by your browser.</div>
       {error && <div className="kb-alert kb-error" role="alert">{error}</div>}
       {notice && <div className="kb-alert kb-notice" role="status">{notice}</div>}
 
@@ -233,7 +290,7 @@ export default function KnowledgeBase() {
         <div className="kb-results">
           {results.map(result => <article className="kb-result" key={result.chunk_id}>
             <div className="kb-result-top"><strong>{result.document_title}</strong><small>{result.page_number ? `Page ${result.page_number}` : `Section ${result.chunk_index + 1}`}</small></div>
-            <small>{result.original_filename} · Source passage {result.chunk_index + 1}</small>
+            <small>{result.original_filename} · Source passage {result.chunk_index + 1}{result.match_type ? ` · ${result.match_type} match` : ""}</small>
             <p>{result.content}</p>
           </article>)}
         </div>
