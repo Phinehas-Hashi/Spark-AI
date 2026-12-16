@@ -37,6 +37,11 @@ export default function SparkWorkspace() {
   const [usageLoading, setUsageLoading] = useState(false);
   const [usageError, setUsageError] = useState("");
   const [usageRefreshKey, setUsageRefreshKey] = useState(0);
+  const [modelHub, setModelHub] = useState<Array<{id:string;name:string;provider:string;note:string;priceStatus:"verified-zero"|"blocked";pricingVerifiedAt:string;inputPrice:number|string|null;outputPrice:number|string|null}>>([]);
+  const [modelHubLoading, setModelHubLoading] = useState(false);
+  const [modelHubError, setModelHubError] = useState("");
+  const [modelHubCheckedAt, setModelHubCheckedAt] = useState("");
+  const [modelHubRefreshKey, setModelHubRefreshKey] = useState(0);
   const [mobileNav, setMobileNav] = useState(false);
   const [prompt, setPrompt] = useState("");
   const { user, loading: authLoading, configurationError } = useSparkAuth();
@@ -105,6 +110,25 @@ export default function SparkWorkspace() {
     void loadUsage();
     return () => { cancelled = true; };
   }, [user, active, usageRefreshKey]);
+
+  useEffect(() => {
+    if (!user || active !== "Model Hub") return;
+    let cancelled = false;
+    async function loadModelHub() {
+      setModelHubLoading(true); setModelHubError("");
+      try {
+        const token = await user!.getIdToken();
+        const response = await fetch("/api/models", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok) throw new Error(typeof data.error === "string" ? data.error : "Live model pricing could not be verified.");
+        if (!cancelled) { setModelHub(Array.isArray(data.models) ? data.models : []); setModelHubCheckedAt(data.catalogueCheckedAt || ""); }
+      } catch (e) {
+        if (!cancelled) { setModelHub([]); setModelHubError(e instanceof Error ? e.message : "Could not load the model catalogue."); }
+      } finally { if (!cancelled) setModelHubLoading(false); }
+    }
+    void loadModelHub();
+    return () => { cancelled = true; };
+  }, [user, active, modelHubRefreshKey]);
 
   if (authLoading) return <main className="auth-shell"><div className="auth-loading">Loading secure workspace…</div></main>;
   if (configurationError) return <main className="auth-shell"><div className="auth-panel"><h1>Authentication setup required.</h1><p>{configurationError}</p></div></main>;
@@ -296,6 +320,52 @@ export default function SparkWorkspace() {
               </div>
             )}
             <div className="workspace-foot"><span><Zap size={13} /> {workspaceLoading ? "Loading workspace…" : "Private, authenticated workspace"}</span><span>SPARK AI <i>·</i> BUILD 0.3</span></div>
+          </div>
+        ) : active === "Model Hub" ? (
+          <div className="model-hub-page">
+            <style jsx>{`
+              .model-hub-page{width:min(100%,1120px);margin:0 auto;padding:42px 42px 30px;flex:1}
+              .hub-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:22px}
+              .hub-head h1{font:700 clamp(34px,4vw,48px) Manrope,sans-serif;letter-spacing:-2px;color:#f1efe9;margin:10px 0 7px}
+              .hub-head h1 span{color:var(--gold)}.hub-head p{font-size:12px;color:#9294a0;line-height:1.7;margin:0;max-width:580px}
+              .hub-refresh{display:flex;align-items:center;gap:8px;padding:10px 13px;border:1px solid #51452f;border-radius:8px;background:#d6ad6312;color:#e2c17e;font-size:10px;white-space:nowrap}
+              .hub-policy{padding:15px 17px;border:1px solid #51452f;border-radius:10px;background:#d6ad630b;color:#b9b1a0;font-size:10px;line-height:1.8;margin-bottom:18px}
+              .hub-policy strong{color:#e5c27e}.hub-meta{display:flex;justify-content:space-between;gap:10px;color:#858794;font-size:9px;letter-spacing:1px;margin:0 0 12px}
+              .hub-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+              .hub-card{padding:19px;border:1px solid #302f37;border-radius:11px;background:linear-gradient(125deg,#191a20,#13141a);min-width:0}
+              .hub-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+              .hub-card h2{font:650 16px Manrope,sans-serif;color:#eeeae1;margin:0 0 5px}
+              .hub-provider{font-size:9px;letter-spacing:1px;color:#a5a2a0;text-transform:uppercase}
+              .hub-status{padding:5px 8px;border-radius:20px;font-size:8px;letter-spacing:.7px;white-space:nowrap}
+              .hub-status.ok{border:1px solid #5b5039;background:#d6ad6315;color:#e5c27e}
+              .hub-status.blocked{border:1px solid #624545;background:#6c30301a;color:#d7a2a2}
+              .hub-note{font-size:10px;color:#a6a5ad;line-height:1.7;margin:14px 0}
+              .hub-model-id{font:10px ui-monospace,monospace;color:#777b89;overflow-wrap:anywhere;padding:9px 10px;background:#101116;border-radius:7px}
+              .hub-card-bottom{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:15px}
+              .hub-price{font-size:9px;color:#8f9099;line-height:1.6}
+              .hub-use{padding:9px 12px;border:1px solid #78623b;border-radius:7px;background:#d6ad6318;color:#e7c781;font-size:9px}
+              .hub-use:disabled{opacity:.4;cursor:not-allowed}
+              .hub-error,.hub-empty{padding:16px;border:1px solid #624545;border-radius:9px;background:#241819;color:#e1b4b4;font-size:10px;line-height:1.7;margin-bottom:14px}
+              .hub-foot{margin-top:15px;color:#777985;font-size:9px;line-height:1.7}
+              @media(max-width:760px){.model-hub-page{padding:30px 18px 22px}.hub-grid{grid-template-columns:1fr}.hub-head{align-items:flex-start}.hub-head p{max-width:250px}.hub-refresh{padding:9px}}
+            `}</style>
+            <div className="hub-head">
+              <div><div className="eyebrow"><span className="eyebrow-line" /> MODEL DIRECTORY & ROUTING</div><h1>Model Hub<span>.</span></h1><p>Review the chat models available to this workspace. Pricing is checked against the live AI Gateway catalogue before any model can be used.</p></div>
+              <button className="hub-refresh" onClick={() => setModelHubRefreshKey(v => v + 1)} disabled={modelHubLoading}><Activity size={14}/>{modelHubLoading ? "Checking…" : "Recheck prices"}</button>
+            </div>
+            <div className="hub-policy"><strong>Zero-listed-price policy.</strong> A model is selectable only when the live catalogue confirms both input and output prices are exactly zero and pricing does not vary by provider. Missing catalogue data, non-zero prices or verification errors block selection. There is no paid fallback. Zero-listed price can change and is not a guarantee of future availability.<br/><strong>Provider data notice.</strong> Provider retention and training policies vary. Zero data retention is not guaranteed. Avoid submitting passwords, payment credentials, personal records or sensitive account information.</div>
+            {modelHubError && <div className="hub-error" role="alert">{modelHubError}</div>}
+            <div className="hub-meta"><span>{modelHubLoading ? "VERIFYING LIVE CATALOGUE…" : `${modelHub.length} MODELS IN THE CHAT DIRECTORY`}</span><span>{modelHubCheckedAt ? `CHECKED ${new Date(modelHubCheckedAt).toLocaleTimeString()}` : "LIVE CHECK REQUIRED"}</span></div>
+            {modelHub.length > 0 ? <div className="hub-grid">{modelHub.map(model => {
+              const verified = model.priceStatus === "verified-zero";
+              return <article className="hub-card" key={model.id}>
+                <div className="hub-card-top"><div><h2>{model.name}</h2><span className="hub-provider">{model.provider}</span></div><span className={`hub-status ${verified ? "ok" : "blocked"}`}>{verified ? "ZERO PRICE VERIFIED" : "BLOCKED"}</span></div>
+                <p className="hub-note">{model.note}. General text chat model in the current Spark AI allowlist.</p>
+                <div className="hub-model-id">{model.id}</div>
+                <div className="hub-card-bottom"><span className="hub-price">{verified ? "Input: $0 · Output: $0" : "Price unavailable or not zero"}<br/>Checked against live catalogue</span><button className="hub-use" disabled={!verified} onClick={() => {setSelectedModel(model.id);setActive("Workspace");setMobileNav(false);}}>Use in Workspace</button></div>
+              </article>;
+            })}</div> : !modelHubLoading && !modelHubError ? <div className="hub-empty">No models are selectable until live pricing verification succeeds. Refresh to retry.</div> : null}
+            <p className="hub-foot">Model descriptions are concise directory labels, not independent benchmark claims. Model access is still subject to account quotas and the workspace owner’s activation settings.</p>
           </div>
         ) : active === "Usage" ? (
           <div className="usage-page">
