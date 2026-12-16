@@ -1,7 +1,20 @@
+import {gateway} from "ai";
 import {requireSparkUser,authErrorResponse} from "@/lib/spark-ai/auth";
 import {FREE_CHAT_MODELS,DEFAULT_FREE_CHAT_MODEL} from "@/lib/spark-ai/models";
 export const runtime="nodejs";
 export async function GET(request:Request){
- try{await requireSparkUser(request);return Response.json({models:FREE_CHAT_MODELS,defaultModel:DEFAULT_FREE_CHAT_MODEL,pricingPolicy:"zero-listed-price-only",providerNotice:"Free provider services may retain prompts and outputs or use them to improve models. Do not submit passwords, payment credentials or sensitive account information."},{headers:{"Cache-Control":"public,max-age=300"}})}
- catch(e){return authErrorResponse(e)}
+ try{
+  await requireSparkUser(request);
+  const catalogue=await gateway.getAvailableModels();
+  const models=FREE_CHAT_MODELS.map(model=>{
+   const entry=catalogue.models.find(item=>item.id===model.id);
+   const pricing=entry?.pricing;
+   const verified=!!pricing&&Number(pricing.input)===0&&Number(pricing.output)===0&&(pricing as {varies_by_provider?:boolean}).varies_by_provider!==true;
+   return {...model,priceStatus:verified?"verified-zero":"blocked",pricingVerifiedAt:new Date().toISOString(),inputPrice:pricing?.input??null,outputPrice:pricing?.output??null};
+  });
+  return Response.json({models,defaultModel:DEFAULT_FREE_CHAT_MODEL,pricingPolicy:"zero-listed-price-only",catalogueCheckedAt:new Date().toISOString(),providerNotice:"Provider retention and training policies vary. Zero data retention is not guaranteed. Avoid submitting passwords, payment credentials, personal records or sensitive account information."},{headers:{"Cache-Control":"private,no-store"}});
+ }catch(e){
+  if(e instanceof Error&&e.message.includes("AI Gateway"))return Response.json({error:"Live model pricing could not be verified. All models are blocked until the catalogue is available."},{status:503,headers:{"Cache-Control":"private,no-store"}});
+  return authErrorResponse(e);
+ }
 }
