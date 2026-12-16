@@ -17,6 +17,9 @@ Deno.serve(async(req:Request)=>{
  const db=createClient(url,secret,opts as Parameters<typeof createClient>[2]);
  let body:Record<string,unknown>;try{const raw=await req.text();if(raw.length>12000)return reply({error:"Request too large."},413);body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return reply({error:"Invalid request."},400)}catch{return reply({error:"Invalid JSON request."},400)}
  const action=typeof body.action==="string"?body.action:"";
+ const freshAuthActions=["create_invitation","revoke_invitation","set_member_status","change_member_role","remove_member","list_audit"];
+ const authTime=typeof claims.auth_time==="number"?claims.auth_time:0;
+ if(freshAuthActions.includes(action)&&(!authTime||Date.now()/1000-authTime>1800))return reply({error:"Confirm your identity again through the private access page before this privileged operation."},401);
  try{
   const {data:m,error:me}=await db.from("workspace_members").select("member_uid,email,display_name,role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();if(me)throw me;
   const active=m?.status==="active",founder=active&&m.role==="founder",admin=active&&m.role==="admin";

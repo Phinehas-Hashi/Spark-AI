@@ -1,5 +1,6 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
+import {useRouter} from "next/navigation";
 import {useSparkAuth} from "@/components/auth-provider";
 import {Crown,KeyRound,LockKeyhole,Power,RefreshCw,ShieldCheck} from "lucide-react";
 
@@ -12,13 +13,14 @@ const tabs=["Overview","Ownership","Members","Invitations","Model governance","S
 type Tab=typeof tabs[number];
 export default function FounderCenter(){
  const {user}=useSparkAuth();
+ const router=useRouter();
  const [tab,setTab]=useState<Tab>("Overview"),[member,setMember]=useState<Member|null>(null),[members,setMembers]=useState<Member[]>([]),[invitations,setInvitations]=useState<Invitation[]>([]),[events,setEvents]=useState<Audit[]>([]),[models,setModels]=useState<Model[]>([]);
  const [email,setEmail]=useState(""),[inviteRole,setInviteRole]=useState<"admin"|"member">("admin");
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const request=useCallback(async(action:string,extra:Record<string,unknown>={})=>{if(!user)throw new Error("Sign in to continue.");const token=await user.getIdToken();const r=await fetch("/api/admin/workspace",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({action,...extra}),cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Founder operation failed.");return d},[user]);
  const load=useCallback(async()=>{if(!user)return;setLoading(true);setError("");try{const w=await request("get_workspace");if(w.member?.role!=="founder")throw new Error("Founder access is required for this control centre.");setMember(w.member);setMembers(w.members||[]);setInvitations(w.invitations||[]);const [a,m]=await Promise.all([request("list_audit"),(async()=>{const token=await user.getIdToken();const r=await fetch("/api/models",{headers:{Authorization:"Bearer "+token},cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Model catalogue could not be loaded.");return d})()]);setEvents(a.events||[]);setModels(m.models||[])}catch(e){setError(e instanceof Error?e.message:"Could not load Founder Control Centre.")}finally{setLoading(false)}},[user,request]);
  useEffect(()=>{void load()},[load]);
- async function act(action:string,extra:Record<string,unknown>={},success="Founder control updated."){setBusy(true);setError("");setNotice("");try{await request(action,extra);setNotice(success);await load()}catch(e){setError(e instanceof Error?e.message:"Request failed.")}finally{setBusy(false)}}
+ async function act(action:string,extra:Record<string,unknown>={},success="Founder control updated."){setBusy(true);setError("");setNotice("");try{await request(action,extra);setNotice(success);await load()}catch(e){const message=e instanceof Error?e.message:"Request failed.";setError(message);if(message.includes("Confirm your identity again"))router.replace("/private-access")}finally{setBusy(false)}}
  async function invite(e:React.FormEvent){e.preventDefault();await act("create_invitation",{email,role:inviteRole},"Invitation created. Delivery is in-app; no email was sent.");setEmail("")}
  const pending=invitations.filter(i=>i.status==="pending");
  const admins=members.filter(m=>m.role==="admin"&&m.status==="active").length;

@@ -1,5 +1,6 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
+import {useRouter} from "next/navigation";
 import {useSparkAuth} from "@/components/auth-provider";
 import FounderCenter from "@/components/founder-center";
 type Invitation={id:string;email:string;role:"admin"|"member";expires_at:string;created_at:string};
@@ -7,13 +8,14 @@ type Member={email:string;display_name:string;role:"founder"|"admin"|"member";st
 type Event={id:number;action:string;created_at:string};
 export default function AdminCenter(){
  const {user}=useSparkAuth();
+ const router=useRouter();
  const [member,setMember]=useState<{email:string;role:string}|null>(null),[members,setMembers]=useState<Member[]>([]),[invitations,setInvitations]=useState<Invitation[]>([]),[events,setEvents]=useState<Event[]>([]);
  const [email,setEmail]=useState("phinehaseregae83@gmail.com"),[role,setRole]=useState<"admin"|"member">("admin");
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const request=useCallback(async(action:string,extra:Record<string,unknown>={})=>{if(!user)throw new Error("Sign in to continue.");const token=await user.getIdToken();const r=await fetch("/api/admin/workspace",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({action,...extra}),cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Administration request failed.");return d},[user]);
  const load=useCallback(async()=>{if(!user)return;setLoading(true);setError("");try{const token=await user.getIdToken();const r=await fetch("/api/admin/workspace",{headers:{Authorization:"Bearer "+token},cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load invitations.");setMember(d.member||null);setInvitations(d.invitations||[]);if(d.member){const w=await request("get_workspace");setMember(w.member);setMembers(w.members||[]);setInvitations(w.invitations||[]);if(w.permissions?.viewAudit){const a=await request("list_audit");setEvents(a.events||[])}else setEvents([])}else{setMembers([]);setEvents([])}}catch(e){setError(e instanceof Error?e.message:"Could not load administration.")}finally{setLoading(false)}},[user,request]);
  useEffect(()=>{void load()},[load]);
- async function act(action:string,extra:Record<string,unknown>={},success="Changes saved."){setBusy(true);setError("");setNotice("");try{await request(action,extra);setNotice(success);await load()}catch(e){setError(e instanceof Error?e.message:"Request failed.")}finally{setBusy(false)}}
+ async function act(action:string,extra:Record<string,unknown>={},success="Changes saved."){setBusy(true);setError("");setNotice("");try{await request(action,extra);setNotice(success);await load()}catch(e){const message=e instanceof Error?e.message:"Request failed.";setError(message);if(message.includes("Confirm your identity again"))router.replace("/private-access")}finally{setBusy(false)}}
  async function invite(e:React.FormEvent){e.preventDefault();await act("create_invitation",{email,role},"Invitation created. No email was sent; the recipient can sign in with this verified email and accept it in Administration.")}
  if(member?.role==="founder")return <FounderCenter/>;
  return <div className="admin-page"><style jsx>{`
