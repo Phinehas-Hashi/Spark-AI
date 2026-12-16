@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     return json("The default AI model has not been configured.", 503);
   }
 
-  if (!process.env.AI_GATEWAY_API_KEY && !process.env.VERCEL_OIDC_TOKEN) {
+  if (!process.env.AI_GATEWAY_API_KEY && !request.headers.get("x-vercel-oidc-token")) {
     return json("AI Gateway credentials are not configured for this environment.", 503);
   }
 
