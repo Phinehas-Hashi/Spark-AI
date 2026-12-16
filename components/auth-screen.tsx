@@ -82,6 +82,7 @@ export default function AuthScreen() {
           <span className="energy-spark spark-one" /><span className="energy-spark spark-two" /><span className="energy-spark spark-three" />
         </div>
         <div className="intro-straight-line"><span /></div>
+        <div className="intro-activation" aria-live="off">SYSTEM ACTIVATED</div>
         <div className="intro-identity">
           <div className="intro-logo"><SparkMark size={76} variant="light" /></div>
           <div className="intro-wordmark">SPARK <span>AI</span></div>
@@ -104,6 +105,7 @@ export default function AuthScreen() {
           .spark-one{animation:spark-run 1.65s linear .7s 1 forwards}.spark-two{animation:spark-run 1.1s linear 1.45s 1 forwards}.spark-three{animation:spark-run .72s linear 2.05s 1 forwards}
           .intro-straight-line{position:absolute;top:43%;left:8%;right:8%;height:1px;transform:translateY(-50%) scaleX(0);transform-origin:center;background:linear-gradient(90deg,transparent,#d6ad6366 15%,#fff1d0 50%,#d6ad6366 85%,transparent);box-shadow:0 0 12px #e7bd7266;animation:line-stabilize .42s cubic-bezier(.2,.8,.2,1) 2.72s forwards, line-clear .28s ease-out 3.82s forwards}
           .intro-straight-line span{position:absolute;inset:-10px 0;background:linear-gradient(90deg,transparent,transparent 43%,#fff7df 50%,transparent 57%,transparent);filter:blur(7px);opacity:0;animation:light-sweep .72s ease-out 3.28s forwards}
+          .intro-activation{position:absolute;top:43%;left:0;right:0;transform:translateY(-50%);text-align:center;color:#e7bd72;font-size:10px;font-weight:800;letter-spacing:4px;text-shadow:0 0 18px #e7bd7270;opacity:0;animation:activation-reveal .42s ease-out 3.38s forwards,activation-clear .2s ease-in 3.96s forwards}
           .intro-identity{position:absolute;top:43%;left:0;right:0;display:flex;align-items:center;flex-direction:column;transform:translateY(56px);opacity:0;animation:identity-reveal .78s cubic-bezier(.2,.75,.2,1) 4.12s forwards}
           .intro-logo{width:94px;height:94px;display:grid;place-items:center;border:1px solid #d6ad6340;border-radius:29px;background:linear-gradient(145deg,#211d2a,#121117);box-shadow:0 0 55px #d6ad6320,0 0 90px #9c83ef12,inset 0 0 24px #fff1d00a}
           .intro-wordmark{margin-top:18px;font:800 clamp(34px,5vw,52px)/1 Manrope,Arial,sans-serif;letter-spacing:8px;color:#f5f0e7;text-shadow:0 0 25px #e7bd7220}
@@ -116,11 +118,13 @@ export default function AuthScreen() {
           @keyframes spark-run{0%{left:0;opacity:0;transform:scale(.5)}8%{opacity:1;transform:scale(1.2)}90%{opacity:.8}100%{left:100%;opacity:0;transform:scale(.2)}}
           @keyframes line-stabilize{0%{transform:translateY(-50%) scaleX(0)}100%{transform:translateY(-50%) scaleX(1)}}\n          @keyframes line-clear{to{opacity:0;transform:translateY(-50%) scaleX(.94)}}
           @keyframes light-sweep{0%{opacity:0;transform:translateX(-55%)}20%{opacity:1}100%{opacity:0;transform:translateX(55%)}}
+          @keyframes activation-reveal{0%{opacity:0;filter:blur(5px);letter-spacing:7px}100%{opacity:1;filter:blur(0);letter-spacing:4px}}
+          @keyframes activation-clear{to{opacity:0;filter:blur(5px);transform:translateY(-58%)}}
           @keyframes identity-reveal{0%{opacity:0;transform:translateY(56px) scale(.97);filter:blur(9px)}100%{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
           @keyframes intro-exit{0%,94%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden;pointer-events:none}}
           @keyframes atmosphere-breathe{from{transform:scale(.96);opacity:.65}to{transform:scale(1.05);opacity:1}}
           @media(max-width:600px){.intro-topline{top:22px;font-size:7px;letter-spacing:1.3px}.intro-heartbeat{height:130px;top:42%}.intro-identity{top:42%}.intro-logo{width:78px;height:78px;border-radius:24px}.intro-powered{font-size:8px;letter-spacing:1.8px;padding:0 20px}.intro-tagline{font-size:7px;letter-spacing:1.4px}.intro-version{font-size:7px;left:20px}.intro-skip{right:20px;bottom:24px}}
-          @media(prefers-reduced-motion:reduce){.spark-intro:not(.spark-intro-static){animation-duration:.01ms}.heartbeat-trace,.energy-spark,.intro-straight-line,.intro-straight-line span,.intro-identity{animation-duration:.01ms!important;animation-delay:0s!important}.intro-identity{opacity:1;transform:none}}
+          @media(prefers-reduced-motion:reduce){.spark-intro:not(.spark-intro-static){animation-duration:.01ms}.heartbeat-trace,.energy-spark,.intro-straight-line,.intro-straight-line span,.intro-activation,.intro-identity{animation-duration:.01ms!important;animation-delay:0s!important}.intro-identity{opacity:1;transform:none}}
         `}</style>
       </main>
     );
