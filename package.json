@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@ai-sdk/react": "4.0.203",
+    "@huggingface/transformers": "4.3.2",
     "@supabase/supabase-js": "2.57.4",
     "ai": "7.1.6",
     "firebase": "11.10.0",
