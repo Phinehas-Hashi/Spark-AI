@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSparkAuth } from "@/components/auth-provider";
+import SparkMark from "@/components/spark-mark";
 import AuthScreen from "@/components/auth-screen";
 import KnowledgeBase from "@/components/knowledge-base";
 import StudioBuilder from "@/components/studio-builder";
@@ -244,7 +245,7 @@ export default function SparkWorkspace() {
       {mobileNav && <button aria-label="Close navigation" className="mobile-scrim" onClick={() => setMobileNav(false)} />}
       <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
         <div className="brand-row">
-          <div className="brand-mark"><Sparkles size={19} strokeWidth={1.8} /></div>
+          <div className="brand-mark"><SparkMark size={19} /></div>
           <div className="brand-name">spark<span>ai</span><small>BY SPARK STACK</small></div>
           <button className="icon-button sidebar-close" aria-label="Close menu" onClick={() => setMobileNav(false)}><X size={17} /></button>
         </div>
