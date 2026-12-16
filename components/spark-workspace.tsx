@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSparkAuth } from "@/components/auth-provider";
+import AuthScreen from "@/components/auth-screen";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import {
@@ -32,23 +34,74 @@ export default function SparkWorkspace() {
   const [active, setActive] = useState("Workspace");
   const [mobileNav, setMobileNav] = useState(false);
   const [prompt, setPrompt] = useState("");
-  const { messages, sendMessage, setMessages, status, error, stop } = useChat({
-    transport: new DefaultChatTransport({ api: "/api/chat" })
-  });
+  const { user, loading: authLoading, configurationError } = useSparkAuth();
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [workspaceLoading, setWorkspaceLoading] = useState(true);
+  const transport = useMemo(() => new DefaultChatTransport({
+    api: "/api/chat",
+    headers: async () => ({ Authorization: user ? `Bearer ${await user.getIdToken()}` : "" }),
+    body: () => ({ conversationId }),
+  }), [user, conversationId]);
+  const { messages, sendMessage, setMessages, status, error, stop } = useChat({ transport });
+
+  useEffect(() => {
+    let active = true;
+    async function initializeWorkspace() {
+      if (!user) { setConversationId(null); setWorkspaceLoading(false); return; }
+      setWorkspaceLoading(true);
+      try {
+        const token = await user.getIdToken();
+        const response = await fetch("/api/conversations", { headers: { Authorization: `Bearer ${token}` } });
+        if (!response.ok) throw new Error("Could not load conversations.");
+        const data = await response.json();
+        let conversation = data.conversations?.[0];
+        if (!conversation) {
+          const created = await fetch("/api/conversations", {
+            method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ title: "New conversation" }),
+          });
+          if (!created.ok) throw new Error("Could not create a conversation.");
+          conversation = (await created.json()).conversation;
+        }
+        if (!active) return;
+        setConversationId(conversation.id);
+        const detail = await fetch(`/api/conversations/${conversation.id}`, { headers: { Authorization: `Bearer ${token}` } });
+        if (detail.ok) {
+          const saved = await detail.json();
+          setMessages((saved.messages ?? []).map((item: {id:string;role:"user"|"assistant";content:string}) => ({
+            id: item.id, role: item.role, parts: [{ type: "text" as const, text: item.content }],
+          })));
+        }
+      } catch (e) {
+        console.error("Spark AI workspace initialization failed", e);
+      } finally {
+        if (active) setWorkspaceLoading(false);
+      }
+    }
+    void initializeWorkspace();
+    return () => { active = false; };
+  }, [user, setMessages]);
+
+  if (authLoading) return <main className="auth-shell"><div className="auth-loading">Loading secure workspace…</div></main>;
+  if (configurationError) return <main className="auth-shell"><div className="auth-panel"><h1>Authentication setup required.</h1><p>{configurationError}</p></div></main>;
+  if (!user) return <AuthScreen />;
 
   const submit = () => {
     const text = prompt.trim();
-    if (!text || status !== "ready") return;
+    if (!text || status !== "ready" || !conversationId) return;
     void sendMessage({ text });
     setPrompt("");
   };
 
-  const newConversation = () => {
-    stop();
-    setMessages([]);
-    setPrompt("");
-    setActive("Workspace");
-    setMobileNav(false);
+  const newConversation = async () => {
+    if (!user) return;
+    stop(); setMessages([]); setPrompt(""); setActive("Workspace"); setMobileNav(false);
+    const token = await user.getIdToken();
+    const response = await fetch("/api/conversations", {
+      method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ title: "New conversation" }),
+    });
+    if (response.ok) setConversationId((await response.json()).conversation.id);
   };
 
   return (
@@ -87,7 +140,7 @@ export default function SparkWorkspace() {
             <small>Provider access is configured by the workspace owner.</small>
           </div>
           <div className="profile-row">
-            <div className="avatar">S</div><span className="profile-copy"><strong>Private workspace</strong><small>Account setup pending</small></span><MoreHorizontal size={18} />
+            <div className="avatar">S</div><span className="profile-copy"><strong>{user.displayName || user.email || "Spark account"}</strong><small>Signed in</small></span><MoreHorizontal size={18} />
           </div>
         </div>
       </aside>
@@ -99,9 +152,9 @@ export default function SparkWorkspace() {
             <div className="breadcrumb"><span>Workspace</span><ChevronRight size={14} /><strong>{active}</strong></div>
           </div>
           <div className="top-actions">
-            <div className="system-status"><span className="status-dot" /> Preview environment</div>
+            <div className="system-status"><span className="status-dot" /> Secure session</div>
             <button className="icon-button help-button" aria-label="Help"><CircleHelp size={18} /></button>
-            <div className="top-avatar">S</div>
+            <button className="top-avatar" title="Sign out" onClick={async () => { const { signOut } = await import("firebase/auth"); const { getFirebaseAuth } = await import("@/lib/firebase/client"); await signOut(getFirebaseAuth()); }}>S</button>
           </div>
         </header>
 
@@ -154,7 +207,7 @@ export default function SparkWorkspace() {
                     <span className="enter-hint">{status === "streaming" ? "Generating…" : "↵ to send"}</span>
                     {status === "streaming"
                       ? <button className="send-button stop-button" onClick={stop} aria-label="Stop response"><X size={17} /></button>
-                      : <button className="send-button" onClick={submit} disabled={!prompt.trim() || status !== "ready"} aria-label="Send message"><Send size={16} /></button>}
+                      : <button className="send-button" onClick={submit} disabled={!prompt.trim() || status !== "ready" || !conversationId} aria-label="Send message"><Send size={16} /></button>}
                   </div>
                 </div>
               </div>
@@ -169,7 +222,7 @@ export default function SparkWorkspace() {
                 </div>
               </div>
             )}
-            <div className="workspace-foot"><span><Zap size={13} /> Private workspace foundation</span><span>SPARK AI <i>·</i> BUILD 0.2</span></div>
+            <div className="workspace-foot"><span><Zap size={13} /> {workspaceLoading ? "Loading workspace…" : "Private, authenticated workspace"}</span><span>SPARK AI <i>·</i> BUILD 0.3</span></div>
           </div>
         ) : (
           <div className="section-placeholder">

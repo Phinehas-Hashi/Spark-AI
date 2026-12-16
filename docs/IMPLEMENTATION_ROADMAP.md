@@ -1,52 +1,48 @@
 # Spark AI implementation roadmap
 
-## Product guardrails
-- Preserve the approved charcoal-black, warm gold and restrained violet design.
-- Keep all provider credentials server-side.
-- Never show illustrative provider availability as live status.
-- Do not enable public model calls before authentication, authorization and abuse controls are in place.
-- No production deployment or merge to main without explicit approval.
+## Architecture
+- Identity: existing Firebase Authentication project `spark-stack-academy-ssa`.
+- Data: existing Supabase project `jiqejvhvebuadxojpxpg`.
+- Isolation: dedicated `spark_ai` Postgres schema, separate from Academy's existing `public.spark_ai_*` tables.
+- Access: Firebase ID tokens verified with Firebase Admin on every API request; server-only Supabase secret key; every query scoped to the verified Firebase UID; RLS enabled and direct client-role grants revoked.
+- Model calls: Vercel AI Gateway, server-side only.
+- Production Academy data and deployments remain untouched.
 
-## Milestone 1 — Application foundation and streaming chat
-- [x] Add Vercel AI SDK dependencies.
-- [x] Wire the workspace composer to a streaming chat transport.
-- [x] Add a server-side AI Gateway route with request bounds.
-- [x] Add a feature gate that keeps chat disabled until access control is ready.
-- [x] Document required environment variables.
-- [ ] Verify the build and preview deployment.
-- [ ] Configure a real model and gateway credential in a protected environment.
+## Milestone 1 — Identity and persistent streaming chat
+- [x] Add AI SDK streaming endpoint and server-side model configuration.
+- [x] Add Firebase email/password and Google sign-in UI.
+- [x] Verify Firebase ID tokens server-side.
+- [x] Add owner-scoped conversation APIs and archived deletion.
+- [x] Load conversation history from database and persist streamed responses.
+- [ ] Create and expose the dedicated `spark_ai` schema for server-role access only.
+- [ ] Configure preview-only environment variables.
+- [ ] Validate CI and preview build.
+- [ ] Test sign-in, conversation ownership, persistence and streaming.
 
-## Milestone 2 — Identity and data
-- [ ] Select and configure the dedicated Spark AI authentication and database project.
-- [ ] Add sign-in, sign-out, session handling and protected routes.
-- [ ] Define users, workspaces, conversations and messages with ownership checks.
-- [ ] Persist conversations and implement history, rename and delete.
-- [ ] Add per-user rate limits and usage accounting.
+## Milestone 2 — Model Hub and usage
+- [ ] Discover model availability from live gateway metadata.
+- [ ] Add manual selection and automatic routing.
+- [ ] Track tokens, latency, errors and cost; enforce per-user and global limits.
 
-## Milestone 3 — Model Hub
-- [ ] Discover models from configured providers rather than hardcoding availability.
-- [ ] Add model capability metadata, context limits and provider status.
-- [ ] Add automatic routing and manual model selection.
-- [ ] Record token usage, latency, errors and estimated cost.
+## Milestone 3 — Knowledge Base
+- [ ] Private file upload and storage.
+- [ ] Text extraction, chunking and retrieval with source references.
+- [ ] Workspace ownership, deletion and retention controls.
 
-## Milestone 4 — Knowledge Base
-- [ ] Secure file upload and storage.
-- [ ] Extract, chunk and index supported documents.
-- [ ] Add retrieval with source references and per-workspace access controls.
-- [ ] Add document deletion and retention controls.
+## Milestone 4 — AI Studio and Agents
+- [ ] Prompt and workflow builder.
+- [ ] Typed tools with permission scopes.
+- [ ] Human approval for consequential actions.
+- [ ] Execution history, cancellation and evaluations.
 
-## Milestone 5 — AI Studio and Agents
-- [ ] Build prompt and workflow creation.
-- [ ] Add typed tools with explicit permissions.
-- [ ] Add human approval for consequential actions.
-- [ ] Add run history, retries, cancellation and evaluation.
+## Milestone 5 — Administration and release
+- [ ] Provider configuration and secret status.
+- [ ] User, usage, cost and error dashboards.
+- [ ] Privacy, export, retention and deletion controls.
+- [ ] Security, accessibility, mobile and load acceptance tests.
 
-## Milestone 6 — Administration and release
-- [ ] Add provider configuration and secret status without exposing secret values.
-- [ ] Add user, usage, cost and error dashboards.
-- [ ] Add privacy, retention, export and deletion controls.
-- [ ] Run security, accessibility, mobile and load tests.
-- [ ] Complete preview acceptance before production approval.
-
-## Current security status
-The chat route returns HTTP 503 unless `SPARK_AI_CHAT_ENABLED=true`. This is intentional: authentication and authorization are not yet present, so the model endpoint must not be exposed to unauthenticated visitors.
+## Security gates
+- Chat stays disabled unless `SPARK_AI_CHAT_ENABLED=true`.
+- Firebase Admin and Supabase secret keys are server-only.
+- The custom schema must not grant `anon` or `authenticated` access.
+- No merge to main or production deployment without explicit approval.
