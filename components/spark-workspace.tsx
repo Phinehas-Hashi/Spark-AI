@@ -32,6 +32,10 @@ const prompts = [
 
 export default function SparkWorkspace() {
   const [active, setActive] = useState("Workspace");
+  const [usageSummary, setUsageSummary] = useState<{today:{requests:number;inputTokens:number;outputTokens:number};last30Days:{requests:number;inputTokens:number;outputTokens:number}}|null>(null);
+  const [usageLoading, setUsageLoading] = useState(false);
+  const [usageError, setUsageError] = useState("");
+  const [usageRefreshKey, setUsageRefreshKey] = useState(0);
   const [mobileNav, setMobileNav] = useState(false);
   const [prompt, setPrompt] = useState("");
   const { user, loading: authLoading, configurationError } = useSparkAuth();
@@ -80,6 +84,26 @@ export default function SparkWorkspace() {
     void initializeWorkspace();
     return () => { active = false; };
   }, [user, setMessages]);
+
+
+  useEffect(() => {
+    if (!user || active !== "Usage") return;
+    let cancelled = false;
+    async function loadUsage() {
+      setUsageLoading(true); setUsageError("");
+      try {
+        const token = await user!.getIdToken();
+        const response = await fetch("/api/usage", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok) throw new Error(typeof data.error === "string" ? data.error : "Could not load usage information.");
+        if (!cancelled) setUsageSummary(data);
+      } catch (e) {
+        if (!cancelled) setUsageError(e instanceof Error ? e.message : "Could not load usage information.");
+      } finally { if (!cancelled) setUsageLoading(false); }
+    }
+    void loadUsage();
+    return () => { cancelled = true; };
+  }, [user, active, usageRefreshKey]);
 
   if (authLoading) return <main className="auth-shell"><div className="auth-loading">Loading secure workspace…</div></main>;
   if (configurationError) return <main className="auth-shell"><div className="auth-panel"><h1>Authentication setup required.</h1><p>{configurationError}</p></div></main>;
@@ -270,6 +294,37 @@ export default function SparkWorkspace() {
               </div>
             )}
             <div className="workspace-foot"><span><Zap size={13} /> {workspaceLoading ? "Loading workspace…" : "Private, authenticated workspace"}</span><span>SPARK AI <i>·</i> BUILD 0.3</span></div>
+          </div>
+        ) : active === "Usage" ? (
+          <div className="usage-page">
+            <style jsx>{`
+              .usage-page{width:min(100%,1050px);margin:0 auto;padding:42px 42px 30px;flex:1}
+              .usage-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:27px}
+              .usage-head h1{font:700 clamp(34px,4vw,48px) Manrope,sans-serif;letter-spacing:-2px;color:#f1efe9;margin:10px 0 7px}
+              .usage-head h1 span{color:var(--gold)}.usage-head p{font-size:12px;color:#9294a0;line-height:1.6;margin:0}
+              .usage-refresh{display:flex;align-items:center;gap:8px;padding:10px 13px;border:1px solid #51452f;border-radius:8px;background:#d6ad6312;color:#e2c17e;font-size:10px}
+              .usage-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:20px}
+              .usage-card{padding:20px;border:1px solid #302f37;border-radius:11px;background:linear-gradient(125deg,#191a20,#13141a)}
+              .usage-card small{display:block;color:#9294a0;font-size:9px;letter-spacing:1.2px;margin-bottom:12px}
+              .usage-card strong{display:block;color:#f0ece4;font:700 28px Manrope,sans-serif;letter-spacing:-1px}
+              .usage-card span{display:block;color:#858794;font-size:10px;margin-top:6px}
+              .usage-plan{padding:19px 20px;border:1px solid #51452f;border-radius:11px;background:#d6ad630b;margin-bottom:13px}
+              .usage-plan-top{display:flex;justify-content:space-between;gap:12px;align-items:center}.usage-plan strong{color:#e6c27d;font-size:12px}
+              .usage-plan em{font-style:normal;font-size:9px;letter-spacing:1px;color:#c9a86a}.usage-plan p{color:#a4a2a2;font-size:10px;line-height:1.7;margin:10px 0 0}
+              .usage-note{padding:14px 16px;border:1px solid #34323a;border-radius:9px;background:#15161c;color:#9697a1;font-size:10px;line-height:1.7}
+              .usage-error{padding:10px 12px;margin-bottom:12px;border:1px solid #754b4b;border-radius:8px;background:#241819;color:#e7b4b4;font-size:10px}
+              @media(max-width:760px){.usage-page{padding:30px 18px 22px}.usage-grid{gap:8px}.usage-card{padding:15px}.usage-card strong{font-size:23px}.usage-head p{max-width:250px}.usage-refresh{padding:9px}}
+            `}</style>
+            <div className="usage-head"><div><div className="eyebrow"><span className="eyebrow-line" /> ACCOUNT & CONSUMPTION</div><h1>Usage<span>.</span></h1><p>Review recorded Spark AI activity and account consumption.</p></div><button className="usage-refresh" onClick={() => setUsageRefreshKey(v => v + 1)} disabled={usageLoading}><Activity size={14} /> {usageLoading ? "Refreshing…" : "Refresh"}</button></div>
+            {usageError && <div className="usage-error" role="alert">{usageError}</div>}
+            <div className="usage-plan"><div className="usage-plan-top"><strong>Preview account</strong><em>PLAN NOT ASSIGNED</em></div><p>Free and Premium allowances, billing status and hard usage limits will be configured in the account plans milestone. No paid subscription is active from this screen.</p></div>
+            <div className="usage-grid">
+              <div className="usage-card"><small>TODAY · REQUESTS</small><strong>{usageLoading ? "—" : (usageSummary?.today.requests ?? 0).toLocaleString()}</strong><span>Requests started today (UTC)</span></div>
+              <div className="usage-card"><small>TODAY · TOKENS</small><strong>{usageLoading ? "—" : ((usageSummary?.today.inputTokens ?? 0)+(usageSummary?.today.outputTokens ?? 0)).toLocaleString()}</strong><span>Input and output tokens recorded</span></div>
+              <div className="usage-card"><small>LAST 30 DAYS · REQUESTS</small><strong>{usageLoading ? "—" : (usageSummary?.last30Days.requests ?? 0).toLocaleString()}</strong><span>Recorded request activity</span></div>
+              <div className="usage-card"><small>LAST 30 DAYS · TOKENS</small><strong>{usageLoading ? "—" : ((usageSummary?.last30Days.inputTokens ?? 0)+(usageSummary?.last30Days.outputTokens ?? 0)).toLocaleString()}</strong><span>Input and output tokens recorded</span></div>
+            </div>
+            <div className="usage-note">{usageLoading ? "Loading usage records…" : "Usage reporting reads your private daily usage records. AI generation remains disabled, and no usage limits or billing charges are being applied yet."}</div>
           </div>
         ) : active === "History" ? (
           <div className="history-page">
