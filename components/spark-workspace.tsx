@@ -331,23 +331,50 @@ export default function SparkWorkspace() {
               .hub-refresh{display:flex;align-items:center;gap:8px;padding:10px 13px;border:1px solid #51452f;border-radius:8px;background:#d6ad6312;color:#e2c17e;font-size:10px;white-space:nowrap}
               .hub-policy{padding:15px 17px;border:1px solid #51452f;border-radius:10px;background:#d6ad630b;color:#b9b1a0;font-size:10px;line-height:1.8;margin-bottom:18px}
               .hub-policy strong{color:#e5c27e}.hub-meta{display:flex;justify-content:space-between;gap:10px;color:#858794;font-size:9px;letter-spacing:1px;margin:0 0 12px}
-              .hub-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-              .hub-card{padding:19px;border:1px solid #302f37;border-radius:11px;background:linear-gradient(125deg,#191a20,#13141a);min-width:0}
+              .hub-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+              .hub-card{position:relative;overflow:hidden;padding:0;border:1px solid #302f37;border-radius:15px;background:linear-gradient(145deg,#1b1c24,#111218 72%);min-width:0;isolation:isolate;transition:transform .28s ease,border-color .28s ease,box-shadow .28s ease}
+              .hub-card:before{content:"";position:absolute;inset:0;z-index:-1;opacity:0;background:radial-gradient(ellipse at 50% 0%,#d6ad6328,transparent 68%);transition:opacity .3s ease}
+              .hub-card:hover,.hub-card:focus-within{transform:translateY(-5px);border-color:#927445;box-shadow:0 16px 38px #0008,0 0 24px #d6ad6312}
+              .hub-card:hover:before,.hub-card:focus-within:before{opacity:1}
+              .hub-art{height:150px;position:relative;overflow:hidden;display:grid;place-items:center;border-bottom:1px solid #ffffff10;background:#151720}
+              .hub-art:before,.hub-art:after{content:"";position:absolute;border-radius:50%;filter:blur(1px);transition:transform .45s ease}
+              .hub-card:hover .hub-art:before{transform:scale(1.12) rotate(12deg)}.hub-card:hover .hub-art:after{transform:scale(1.18) translate(8px,-5px)}
+              .hub-art-mark{position:relative;z-index:1;width:82px;height:82px;display:grid;place-items:center;border:1px solid #ffffff38;border-radius:25px;background:#101116a8;backdrop-filter:blur(8px);box-shadow:0 12px 35px #0008;color:#f3d18c;font:800 30px Manrope,sans-serif;letter-spacing:-2px;transition:transform .35s ease}
+              .hub-card:hover .hub-art-mark{transform:translateY(-4px) scale(1.06)}
+              .hub-art-caption{position:absolute;left:16px;bottom:13px;color:#ffffffa8;font-size:8px;letter-spacing:2px;text-transform:uppercase}
+              .hub-art-nvidia{background:radial-gradient(ellipse at 70% 10%,#76b90055,transparent 52%),linear-gradient(135deg,#1b2517,#10151a 70%)}
+              .hub-art-nvidia:before{width:190px;height:190px;right:-35px;top:-100px;border:1px solid #9bd43d70;box-shadow:0 0 0 18px #9bd43d0b,0 0 0 38px #9bd43d0a}
+              .hub-art-nvidia:after{width:90px;height:90px;left:10%;bottom:-60px;background:#8dc63f35}
+              .hub-art-recursive{background:radial-gradient(ellipse at 25% 30%,#9b70ff50,transparent 50%),linear-gradient(135deg,#211a32,#11131c 72%)}
+              .hub-art-recursive:before{width:175px;height:175px;left:-55px;top:-95px;border:1px solid #b18bff88;box-shadow:0 0 0 17px #9b70ff12,0 0 0 35px #9b70ff0c}
+              .hub-art-recursive:after{width:115px;height:115px;right:12%;bottom:-75px;border:1px solid #b18bff66}
+              .hub-art-reflection{background:radial-gradient(ellipse at 75% 20%,#56b9c855,transparent 52%),linear-gradient(135deg,#14272c,#11151d 72%)}
+              .hub-art-reflection:before{width:170px;height:170px;right:-55px;top:-90px;border:1px solid #72d4db88;box-shadow:0 0 0 18px #56b9c812,0 0 0 38px #56b9c80b}
+              .hub-art-reflection:after{width:100px;height:100px;left:12%;bottom:-68px;background:#56b9c833}
+              .hub-art-stealth{background:radial-gradient(ellipse at 50% 0%,#b18bff3d,transparent 58%),linear-gradient(135deg,#211c2d,#101116 75%)}
+              .hub-art-stealth:before{width:190px;height:190px;left:calc(50% - 95px);top:-135px;border:1px solid #c5a4ff88;box-shadow:0 0 0 18px #b18bff12,0 0 0 38px #b18bff0a}
+              .hub-art-stealth:after{width:70px;height:70px;right:14%;bottom:-48px;border:1px solid #c5a4ff66}
+              .hub-art-subquadratic{background:radial-gradient(ellipse at 30% 20%,#d6ad6344,transparent 54%),linear-gradient(135deg,#2b2418,#11141a 72%)}
+              .hub-art-subquadratic:before{width:180px;height:180px;left:-55px;top:-110px;border:1px solid #e3bd7188;box-shadow:0 0 0 18px #d6ad6312,0 0 0 38px #d6ad630a}
+              .hub-art-subquadratic:after{width:105px;height:105px;right:12%;bottom:-70px;border:1px solid #e3bd7166}
+              .hub-card-content{padding:17px 18px 18px}
               .hub-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
               .hub-card h2{font:650 16px Manrope,sans-serif;color:#eeeae1;margin:0 0 5px}
               .hub-provider{font-size:9px;letter-spacing:1px;color:#a5a2a0;text-transform:uppercase}
               .hub-status{padding:5px 8px;border-radius:20px;font-size:8px;letter-spacing:.7px;white-space:nowrap}
               .hub-status.ok{border:1px solid #5b5039;background:#d6ad6315;color:#e5c27e}
               .hub-status.blocked{border:1px solid #624545;background:#6c30301a;color:#d7a2a2}
-              .hub-note{font-size:10px;color:#a6a5ad;line-height:1.7;margin:14px 0}
+              .hub-note{font-size:10px;color:#a6a5ad;line-height:1.7;margin:13px 0}
               .hub-model-id{font:10px ui-monospace,monospace;color:#777b89;overflow-wrap:anywhere;padding:9px 10px;background:#101116;border-radius:7px}
-              .hub-card-bottom{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:15px}
+              .hub-card-bottom{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px}
               .hub-price{font-size:9px;color:#8f9099;line-height:1.6}
-              .hub-use{padding:9px 12px;border:1px solid #78623b;border-radius:7px;background:#d6ad6318;color:#e7c781;font-size:9px}
+              .hub-use{padding:9px 12px;border:1px solid #78623b;border-radius:7px;background:#d6ad6318;color:#e7c781;font-size:9px;transition:background .2s ease,border-color .2s ease}
+              .hub-use:not(:disabled):hover{background:#d6ad6330;border-color:#d6ad63}
               .hub-use:disabled{opacity:.4;cursor:not-allowed}
+              @media(prefers-reduced-motion:reduce){.hub-card,.hub-card:before,.hub-art:before,.hub-art:after,.hub-art-mark,.hub-use{transition:none}.hub-card:hover,.hub-card:focus-within{transform:none}}
               .hub-error,.hub-empty{padding:16px;border:1px solid #624545;border-radius:9px;background:#241819;color:#e1b4b4;font-size:10px;line-height:1.7;margin-bottom:14px}
               .hub-foot{margin-top:15px;color:#777985;font-size:9px;line-height:1.7}
-              @media(max-width:760px){.model-hub-page{padding:30px 18px 22px}.hub-grid{grid-template-columns:1fr}.hub-head{align-items:flex-start}.hub-head p{max-width:250px}.hub-refresh{padding:9px}}
+              @media(max-width:760px){.model-hub-page{padding:30px 18px 22px}.hub-art{height:132px}.hub-grid{grid-template-columns:1fr}.hub-head{align-items:flex-start}.hub-head p{max-width:250px}.hub-refresh{padding:9px}}
             `}</style>
             <div className="hub-head">
               <div><div className="eyebrow"><span className="eyebrow-line" /> MODEL DIRECTORY & ROUTING</div><h1>Model Hub<span>.</span></h1><p>Review the chat models available to this workspace. Pricing is checked against the live AI Gateway catalogue before any model can be used.</p></div>
@@ -358,11 +385,16 @@ export default function SparkWorkspace() {
             <div className="hub-meta"><span>{modelHubLoading ? "VERIFYING LIVE CATALOGUE…" : `${modelHub.length} MODELS IN THE CHAT DIRECTORY`}</span><span>{modelHubCheckedAt ? `CHECKED ${new Date(modelHubCheckedAt).toLocaleTimeString()}` : "LIVE CHECK REQUIRED"}</span></div>
             {modelHub.length > 0 ? <div className="hub-grid">{modelHub.map(model => {
               const verified = model.priceStatus === "verified-zero";
+              const art = model.id.split("/")[0];
+              const mark = art === "nvidia" ? "N" : art === "recursive" ? "R" : art === "reflection" ? "B" : art === "stealth" ? "G" : "S";
               return <article className="hub-card" key={model.id}>
-                <div className="hub-card-top"><div><h2>{model.name}</h2><span className="hub-provider">{model.provider}</span></div><span className={`hub-status ${verified ? "ok" : "blocked"}`}>{verified ? "ZERO PRICE VERIFIED" : "BLOCKED"}</span></div>
-                <p className="hub-note">{model.note}. General text chat model in the current Spark AI allowlist.</p>
-                <div className="hub-model-id">{model.id}</div>
-                <div className="hub-card-bottom"><span className="hub-price">{verified ? "Input: $0 · Output: $0" : "Price unavailable or not zero"}<br/>Checked against live catalogue</span><button className="hub-use" disabled={!verified} onClick={() => {setSelectedModel(model.id);setActive("Workspace");setMobileNav(false);}}>Use in Workspace</button></div>
+                <div className={`hub-art hub-art-${art}`} aria-hidden="true"><span className="hub-art-mark">{mark}</span><span className="hub-art-caption">{model.provider} · MODEL VISUAL</span></div>
+                <div className="hub-card-content">
+                  <div className="hub-card-top"><div><h2>{model.name}</h2><span className="hub-provider">{model.provider}</span></div><span className={`hub-status ${verified ? "ok" : "blocked"}`}>{verified ? "ZERO PRICE VERIFIED" : "BLOCKED"}</span></div>
+                  <p className="hub-note">{model.note}. General text chat model in the current Spark AI allowlist.</p>
+                  <div className="hub-model-id">{model.id}</div>
+                  <div className="hub-card-bottom"><span className="hub-price">{verified ? "Input: $0 · Output: $0" : "Price unavailable or not zero"}<br/>Checked against live catalogue</span><button className="hub-use" disabled={!verified} onClick={() => {setSelectedModel(model.id);setActive("Workspace");setMobileNav(false);}}>Use in Workspace</button></div>
+                </div>
               </article>;
             })}</div> : !modelHubLoading && !modelHubError ? <div className="hub-empty">No models are selectable until live pricing verification succeeds. Refresh to retry.</div> : null}
             <p className="hub-foot">Model descriptions are concise directory labels, not independent benchmark claims. Model access is still subject to account quotas and the workspace owner’s activation settings.</p>
