@@ -55,6 +55,7 @@ Deno.serve(async(req:Request)=>{
     const memberUsage=(members??[]).map(x=>({memberUid:x.member_uid,email:x.email,role:x.role,status:x.status,...sum(usage.filter(u=>u.owner_uid===x.member_uid))}));
     platformOverview={workspaceName:settingsResult.data?.workspace_name??"Spark AI Workspace",defaultModel:settingsResult.data?.default_model??null,updatedAt:settingsResult.data?.updated_at??null,today:sum(usage.filter(x=>x.usage_date===today)),month:sum(usage.filter(x=>x.usage_date>=monthStart)),last30Days:sum(usage),aiEnabledAccounts:entitlements.filter(x=>x.ai_enabled===true&&activeUids.has(x.owner_uid)).length,freeAccounts:entitlements.filter(x=>x.plan==="free"&&activeUids.has(x.owner_uid)).length,premiumAccounts:entitlements.filter(x=>x.plan==="premium"&&activeUids.has(x.owner_uid)).length,memberUsage};
    }
+   if(active&&!founder){const pending=await db.from("ownership_transfer_requests").select("id,proposed_owner_email,reason,status,expires_at,created_at").eq("workspace_key","spark-ai").eq("proposed_owner_uid",uid).eq("status","pending").gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(5);if(pending.error)throw pending.error;ownershipRequests=pending.data??[];}
    return reply({member:{email:m.email,role:m.role,status:m.status},members:members??[],invitations,platformOverview,platformControls,ownershipRequests,permissions:{invite:founder,manageMembers:founder,viewAudit:founder}});
   }
   if(action==="create_invitation"){
