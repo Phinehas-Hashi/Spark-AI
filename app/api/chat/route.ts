@@ -28,7 +28,7 @@ export async function POST(request:Request){
  const authorization=request.headers.get("authorization");
  let reservationId:string|null=null;
  try{
-  const prepared=await callSparkData(authorization,{action:"prepare_chat",conversationId,message:userText});
+  const prepared=await callSparkData(authorization,{action:"prepare_chat",conversationId,message:userText,environmentEnabled:process.env.SPARK_AI_CHAT_ENABLED==="true"});
   if(!prepared.ok)return Response.json(prepared.data,{status:prepared.status});
   reservationId=typeof prepared.data.reservationId==="string"?prepared.data.reservationId:null;
   if(!reservationId)return Response.json({error:"A usage reservation could not be created. Try again."},{status:503});
