@@ -10,7 +10,7 @@ import StudioBuilder from "@/components/studio-builder";
 import ToolRegistry from "@/components/tool-registry";
 import ExecutionCenter from "@/components/execution-center";
 import SecurityLab from "@/components/security-lab";
-import SettingsCenter from "@/components/settings-center";
+import SettingsCenter, { defaultPersonalization } from "@/components/settings-center";
 import AdminCenter from "@/components/admin-center";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
@@ -49,6 +49,8 @@ export default function SparkWorkspace() {
   const [active, setActive] = useState("Workspace");
   const [workspaceRole, setWorkspaceRole] = useState<"founder"|"admin"|"member">("member");
   const [selectedModel, setSelectedModel] = useState("nvidia/nemotron-3.5-lightning-free");
+  const [profileDisplayName, setProfileDisplayName] = useState("");
+  const [personalization, setPersonalization] = useState(defaultPersonalization);
   const [usageSummary, setUsageSummary] = useState<{today:{requests:number;inputTokens:number;outputTokens:number};last30Days:{requests:number;inputTokens:number;outputTokens:number};month?:{requests:number;inputTokens:number;outputTokens:number};plan?:"free"|"premium";aiEnabled?:boolean;limits?:{dailyRequests:number;monthlyRequests:number;maxInputTokens:number;maxOutputTokens:number};remaining?:{dailyRequests:number;monthlyRequests:number}}|null>(null);
   const [usageLoading, setUsageLoading] = useState(false);
   const [usageError, setUsageError] = useState("");
@@ -72,8 +74,8 @@ export default function SparkWorkspace() {
   const transport = useMemo(() => new DefaultChatTransport({
     api: "/api/chat",
     headers: async () => ({ Authorization: user ? `Bearer ${await user.getIdToken()}` : "" }),
-    body: () => ({ conversationId, model: selectedModel }),
-  }), [user, conversationId, selectedModel]);
+    body: () => ({ conversationId, model: selectedModel, personalization }),
+  }), [user, conversationId, selectedModel, personalization]);
   const { messages, sendMessage, setMessages, status, error, stop } = useChat({ transport });
 
   useEffect(() => {
@@ -241,6 +243,7 @@ export default function SparkWorkspace() {
     }
   };
 
+  const accountLabel = profileDisplayName || user.displayName || user.email || "Spark account";
   const filteredConversations = conversations.filter(item => (item.title || "New conversation").toLowerCase().includes(historyQuery.trim().toLowerCase()));
 
   return (
@@ -280,7 +283,7 @@ export default function SparkWorkspace() {
             <small>Provider access is configured by the workspace owner.</small>
           </div>
           <button className="profile-row" onClick={() => { setActive("Settings"); setMobileNav(false); }} aria-label="Open profile and personalization settings">
-            <div className="avatar">{(user.displayName || user.email || "S").slice(0,1).toUpperCase()}</div><span className="profile-copy"><strong>{user.displayName || user.email || "Spark account"}</strong><small>Profile & personalization</small></span><UserRound size={16} />
+            <div className="avatar">{(accountLabel || "S").slice(0,1).toUpperCase()}</div><span className="profile-copy"><strong>{accountLabel}</strong><small>Profile & personalization</small></span><UserRound size={16} />
           </button>
           <button className="sidebar-logout" onClick={async () => { sessionStorage.removeItem("sparkai:privileged:" + user.uid); const { signOut } = await import("firebase/auth"); const { getFirebaseAuth } = await import("@/lib/firebase/client"); await signOut(getFirebaseAuth()); }}><LogOut size={15}/><span>Log out</span></button>
         </div>
@@ -295,7 +298,7 @@ export default function SparkWorkspace() {
           <div className="top-actions">
             <div className="system-status"><span className="status-dot" /> Secure session</div>
             <button className="icon-button help-button" aria-label="Help"><CircleHelp size={18} /></button>
-            <button className="top-avatar" title="Profile settings" onClick={() => setActive("Settings")}>{(user.displayName || user.email || "S").slice(0,1).toUpperCase()}</button>
+            <button className="top-avatar" title="Profile settings" onClick={() => setActive("Settings")}>{(accountLabel || "S").slice(0,1).toUpperCase()}</button>
           </div>
         </header>
 
@@ -492,7 +495,7 @@ export default function SparkWorkspace() {
             <div className="usage-note">{usageLoading ? "Loading usage records…" : "Usage reporting reads private daily records. Daily and monthly limits are enforced before provider calls. Model availability and zero pricing can change; paid-model fallback is blocked."}</div>
           </div>
         ) : active === "Settings" ? (
-          <SettingsCenter onDefaultModelChange={setSelectedModel} userId={user.uid} userEmail={user.email || ""} />
+          <SettingsCenter onDefaultModelChange={setSelectedModel} userId={user.uid} userEmail={user.email || ""} onProfileNameChange={setProfileDisplayName} onPersonalizationChange={setPersonalization} />
         ) : active === "Administration" ? (
           <AdminCenter />
         ) : active === "History" ? (
