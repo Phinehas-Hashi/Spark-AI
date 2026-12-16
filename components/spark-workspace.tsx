@@ -140,12 +140,9 @@ export default function SparkWorkspace() {
 
   useEffect(() => {
     if (!user) { setProfileDisplayName(""); setPersonalization(defaultPersonalization); return; }
-    try {
-      const profile = JSON.parse(localStorage.getItem("sparkai:profile:" + user.uid) || "{}");
-      setProfileDisplayName(typeof profile.displayName === "string" ? profile.displayName : "");
-      const prefs = JSON.parse(localStorage.getItem("sparkai:personalization:" + user.uid) || "{}");
-      setPersonalization({ ...defaultPersonalization, ...prefs });
-    } catch { setPersonalization(defaultPersonalization); }
+    let cancelled=false;
+    async function loadAccountPreferences(){try{const token=await user!.getIdToken();const response=await fetch("/api/settings",{headers:{Authorization:"Bearer "+token},cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not load account preferences.");if(!cancelled){setProfileDisplayName(typeof data.profile?.displayName==="string"?data.profile.displayName:"");setPersonalization({...defaultPersonalization,...(data.personalization||{})})}}catch(error){console.error("Spark AI account preferences could not be loaded",error);if(!cancelled)setPersonalization(defaultPersonalization)}}
+    void loadAccountPreferences();return()=>{cancelled=true};
   }, [user]);
 
   useEffect(() => {
