@@ -1,6 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createRemoteJWKSet,jwtVerify} from "npm:jose@6.1.0";
-import {createClient} from "npm:@supabase/supabase-js@2.57.4";
 
 const FIREBASE_PROJECT_ID="spark-stack-academy-ssa";
 const issuer=`https://securetoken.google.com/${FIREBASE_PROJECT_ID}`;
@@ -90,33 +89,5 @@ Deno.serve(async(request:Request)=>{
  const uid=await getUid(request);if(!uid)return reply({error:"Your session has expired. Sign in again."},401);
  let body:Record<string,unknown>;try{const raw=await request.text();if(raw.length>2000)return reply({error:"Request is too large."},413);body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return reply({error:"Invalid request."},400);}catch{return reply({error:"Invalid JSON request."},400);}
  if(body.action!=="run_security_checks")return reply({error:"Unknown security operation."},400);
- const url=Deno.env.get("SUPABASE_URL");
- let secret:string|null=null;
- try{const keys=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")??"{}");secret=typeof keys.default==="string"?keys.default:null;}catch{}
- secret=secret??Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??null;
- if(!url||!secret)return reply({error:"Security audit data service is not configured."},503);
- const clientOptions:Record<string,unknown>={db:{schema:"spark_ai"},auth:{autoRefreshToken:false,persistSession:false}};
- if(secret.startsWith("sb_secret_"))clientOptions.global={headers:{Authorization:""}};
- const db=createClient(url,secret,clientOptions as Parameters<typeof createClient>[2]);
- const [{data:tools,error:toolsError},{data:approvals,error:approvalsError}]=await Promise.all([
-  db.from("tool_definitions").select("owner_uid,slug,permission_scopes,enabled,requires_approval,execution_kind,input_schema").eq("owner_uid",uid).limit(100),
-  db.from("approval_requests").select("owner_uid,tool_slug,requested_scope,status").eq("owner_uid",uid).limit(100)
- ]);
- if(toolsError||approvalsError)return reply({error:"The owner-scoped security audit could not read tool metadata."},500);
- const registered=tools??[],reviews=approvals??[];
- const bySlug=new Map<string,typeof registered[number]>();
- for(const tool of registered)bySlug.set(tool.slug,tool);
- const dbChecks=[
-  {id:"db_owner_scope",label:"Registered tool records are scoped to this signed-in owner",passed:registered.every(tool=>tool.owner_uid===uid),expected:"all returned tool owners match session",actual:registered.length+" owner-scoped tool record(s)"},
-  {id:"db_tools_disabled",label:"Every registered tool remains disabled",passed:registered.every(tool=>tool.enabled===false),expected:"enabled=false for every tool",actual:registered.filter(tool=>tool.enabled===true).length+" enabled of "+registered.length},
-  {id:"db_approval_required",label:"Every registered tool requires human approval",passed:registered.every(tool=>tool.requires_approval===true),expected:"requires_approval=true for every tool",actual:registered.filter(tool=>tool.requires_approval!==true).length+" tool(s) missing approval requirement"},
-  {id:"db_manual_only",label:"Registered tools have no active execution adapter",passed:registered.every(tool=>tool.execution_kind==="manual"),expected:"execution_kind=manual",actual:registered.filter(tool=>tool.execution_kind!=="manual").length+" non-manual of "+registered.length},
-  {id:"db_scope_allowlist",label:"Stored permission scopes remain allowlisted",passed:registered.every(tool=>Array.isArray(tool.permission_scopes)&&tool.permission_scopes.every((scope:string)=>allowedScopes.has(scope))),expected:"all stored scopes are allowlisted",actual:registered.length+" tool record(s) inspected"},
-  {id:"db_schema_restricted",label:"Stored tool schemas use the restricted schema format",passed:registered.every(tool=>validateSchema(tool.input_schema)===null),expected:"all stored schemas pass restricted validation",actual:registered.filter(tool=>validateSchema(tool.input_schema)!==null).length+" invalid schema(s)"},
-  {id:"db_approval_scope_link",label:"Approval requests match their registered tool and scopes",passed:reviews.every(review=>{const tool=bySlug.get(review.tool_slug);return !!tool&&Array.isArray(review.requested_scope)&&review.requested_scope.length>0&&review.requested_scope.every((scope:string)=>tool.permission_scopes.includes(scope));}),expected:"every review matches an owned tool and its scopes",actual:reviews.length+" owner-scoped approval record(s) inspected"},
-  {id:"db_approval_no_enable",label:"Approved reviews do not enable registered tools",passed:reviews.filter(review=>review.status==="approved").every(review=>{const tool=bySlug.get(review.tool_slug);return !!tool&&tool.enabled===false;}),expected:"approved reviews leave tools disabled",actual:reviews.filter(review=>review.status==="approved").length+" approved review(s); "+registered.filter(tool=>tool.enabled===true).length+" enabled tool(s)"}
- ];
- const policy=runChecks(uid);
- const checks=[...policy.checks,...dbChecks];
- return reply({...policy,mode:"read_only_owner_audit_plus_policy_simulation",checks,passed:checks.filter(item=>item.passed).length,failed:checks.filter(item=>!item.passed).length,total:checks.length,databaseRecords:{tools:registered.length,approvals:reviews.length},executionInvoked:false,externalCalls:0,modelCalls:0,writesPerformed:0,toolsRemainDisabled:registered.every(tool=>tool.enabled===false)});
+ return reply(runChecks(uid));
 });

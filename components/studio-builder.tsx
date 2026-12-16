@@ -6,12 +6,16 @@ import {Activity,Bot,Save,ShieldCheck,Workflow} from "lucide-react";
 
 type WorkflowRecord={id:string;name:string;description:string;version:number;status:string;definition:Record<string,unknown>;updated_at:string};
 type AgentRecord={id:string;name:string;description:string;instructions:string;workflow_id:string|null;status:string};
+type WorkflowVersion={id:string;workflow_id:string;version:number;name:string;description:string;definition:Record<string,unknown>;created_at:string};
 type Props={mode:"studio"|"agents"};
 
 export default function StudioBuilder({mode}:Props){
  const {user}=useSparkAuth();
  const [workflows,setWorkflows]=useState<WorkflowRecord[]>([]);
  const [agents,setAgents]=useState<AgentRecord[]>([]);
+ const [versionWorkflow,setVersionWorkflow]=useState<string>("");
+ const [versions,setVersions]=useState<WorkflowVersion[]>([]);
+ const [versionsLoading,setVersionsLoading]=useState(false);
  const [name,setName]=useState("");
  const [description,setDescription]=useState("");
  const [goal,setGoal]=useState("");
@@ -64,6 +68,15 @@ export default function StudioBuilder({mode}:Props){
   }catch(e){setError(e instanceof Error?e.message:"Could not save agent.");}
   finally{setSaving(false);}
  }
+ async function showVersions(item:WorkflowRecord){
+  if(!user)return;setVersionWorkflow(item.id);setVersionsLoading(true);setError("");
+  try{const data=await request(`/api/studio/workflows?workflowId=${encodeURIComponent(item.id)}`);setVersions(Array.isArray(data.versions)?data.versions:[]);}
+  catch(e){setError(e instanceof Error?e.message:"Could not load workflow versions.");}
+  finally{setVersionsLoading(false);}
+ }
+ function restoreVersion(item:WorkflowVersion){
+  setEditingId(item.workflow_id);setName(item.name);setDescription(item.description||"");setGoal(String(item.definition.goal||""));setSteps(JSON.stringify(item.definition.steps||[],null,2));setNotice(`Version ${item.version} loaded. Save to create a new version; history remains unchanged.`);setVersionWorkflow("");
+ }
  function editWorkflow(item:WorkflowRecord){
   setEditingId(item.id);setName(item.name);setDescription(item.description||"");setGoal(String(item.definition.goal||""));setSteps(JSON.stringify(item.definition.steps||[],null,2));setNotice("");
  }
@@ -100,7 +113,7 @@ export default function StudioBuilder({mode}:Props){
    .studio-policy svg{flex:none;color:var(--gold);margin-top:1px}
    .studio-error{padding:10px 12px;margin-bottom:13px;border:1px solid #754b4b;border-radius:8px;background:#241819;color:#e7b4b4;font-size:10px;line-height:1.6}
    .studio-notice{padding:10px 12px;margin-bottom:13px;border:1px solid #4d654f;border-radius:8px;background:#17221a;color:#a7d1af;font-size:10px}
-   .studio-status{font-size:8px;letter-spacing:.7px;color:#d9bd7b;border:1px solid #5b5039;background:#d6ad6310;border-radius:20px;padding:4px 7px}
+   .studio-version-panel{margin-top:18px;padding-top:16px;border-top:1px solid #302f37}.studio-version-panel h2{font:650 13px Manrope,sans-serif;margin:0 0 6px}.studio-version-panel>p{font-size:9px;color:#9294a0;line-height:1.6;margin:0 0 12px}.studio-status{font-size:8px;letter-spacing:.7px;color:#d9bd7b;border:1px solid #5b5039;background:#d6ad6310;border-radius:20px;padding:4px 7px}
    @media(max-width:850px){.studio-grid{grid-template-columns:1fr}}
    @media(max-width:760px){.studio-page{padding:30px 18px 22px}.studio-head{align-items:flex-start}.studio-head p{max-width:260px}.studio-refresh{padding:9px}.studio-panel{padding:15px}}
   `}</style>
@@ -117,7 +130,8 @@ export default function StudioBuilder({mode}:Props){
     <div className="studio-actions"><button className="studio-save" onClick={()=>void(isStudio?saveWorkflow():saveAgent())} disabled={saving||!name.trim()}><Save size={14}/>{saving?"Saving…":"Save draft"}</button><button className="studio-cancel" onClick={reset}>Clear</button></div>
    </section>
    <section className="studio-panel"><h2>{isStudio?"Your workflow drafts":"Your agent drafts"}</h2><p>Private to your signed-in account. Updates create a new workflow draft version.</p>
-    <div className="studio-records">{loading?<div className="studio-empty">Loading saved drafts…</div>:isStudio?(workflows.length?workflows.map(item=><article className="studio-record" key={item.id}><span className="studio-record-icon"><Workflow size={16}/></span><span className="studio-record-copy"><strong>{item.name}</strong><small>Version {item.version} · Updated {new Date(item.updated_at).toLocaleDateString()}</small></span><span className="studio-status">DRAFT</span><button className="studio-edit" onClick={()=>editWorkflow(item)}>Edit</button></article>):<div className="studio-empty">No workflow drafts yet. Create one using the editor.</div>):(agents.length?agents.map(item=><article className="studio-record" key={item.id}><span className="studio-record-icon"><Bot size={16}/></span><span className="studio-record-copy"><strong>{item.name}</strong><small>{item.workflow_id?"Workflow attached":"No workflow attached"} · Draft</small></span><span className="studio-status">DRAFT</span><button className="studio-edit" onClick={()=>editAgent(item)}>Edit</button></article>):<div className="studio-empty">No agent drafts yet. Create one using the editor.</div>)}</div>
+    <div className="studio-records">{loading?<div className="studio-empty">Loading saved drafts…</div>:isStudio?(workflows.length?workflows.map(item=><article className="studio-record" key={item.id}><span className="studio-record-icon"><Workflow size={16}/></span><span className="studio-record-copy"><strong>{item.name}</strong><small>Version {item.version} · Updated {new Date(item.updated_at).toLocaleDateString()}</small></span><span className="studio-status">DRAFT</span><button className="studio-edit" onClick={()=>void showVersions(item)}>Versions</button><button className="studio-edit" onClick={()=>editWorkflow(item)}>Edit</button></article>):<div className="studio-empty">No workflow drafts yet. Create one using the editor.</div>):(agents.length?agents.map(item=><article className="studio-record" key={item.id}><span className="studio-record-icon"><Bot size={16}/></span><span className="studio-record-copy"><strong>{item.name}</strong><small>{item.workflow_id?"Workflow attached":"No workflow attached"} · Draft</small></span><span className="studio-status">DRAFT</span><button className="studio-edit" onClick={()=>editAgent(item)}>Edit</button></article>):<div className="studio-empty">No agent drafts yet. Create one using the editor.</div>)}</div>
+    {isStudio&&versionWorkflow&&<div className="studio-version-panel"><h2>Version history</h2><p>Immutable snapshots. Loading an older version places its contents in the editor; saving creates a new version rather than overwriting history.</p>{versionsLoading?<div className="studio-empty">Loading versions…</div>:versions.length?versions.map(v=><article className="studio-record" key={v.id}><span className="studio-record-copy"><strong>Version {v.version} · {v.name}</strong><small>{new Date(v.created_at).toLocaleString()}</small></span><button className="studio-edit" onClick={()=>restoreVersion(v)}>Load version</button></article>):<div className="studio-empty">No saved snapshots found.</div>}<button className="studio-cancel" onClick={()=>setVersionWorkflow("")}>Close history</button></div>}
    </section>
   </div>
  </div>;

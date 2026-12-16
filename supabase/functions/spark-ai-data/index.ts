@@ -90,10 +90,24 @@ Deno.serve(async(request:Request)=>{
     const {data:existing,error:lookupError}=await db.from("workflow_definitions").select("id,version").eq("id",id).eq("owner_uid",uid).maybeSingle();
     if(lookupError)throw lookupError;if(!existing)return reply({error:"Workflow not found."},404);
     const {data,error}=await db.from("workflow_definitions").update({...record,version:Number(existing.version)+1}).eq("id",id).eq("owner_uid",uid).select("id,name,description,version,status,definition,created_at,updated_at").single();
-    if(error)throw error;return reply({workflow:data});
+    if(error)throw error;
+    const {error:versionError}=await db.from("workflow_versions").insert({owner_uid:uid,workflow_id:data.id,version:data.version,name:data.name,description:data.description,definition:data.definition});
+    if(versionError)throw versionError;
+    return reply({workflow:data});
    }
    const {data,error}=await db.from("workflow_definitions").insert({...record,owner_uid:uid}).select("id,name,description,version,status,definition,created_at,updated_at").single();
-   if(error)throw error;return reply({workflow:data},201);
+   if(error)throw error;
+   const {error:versionError}=await db.from("workflow_versions").insert({owner_uid:uid,workflow_id:data.id,version:data.version,name:data.name,description:data.description,definition:data.definition});
+   if(versionError)throw versionError;
+   return reply({workflow:data},201);
+  }
+  if(action==="list_workflow_versions"){
+   const workflowId=typeof body.workflowId==="string"?body.workflowId:"";
+   if(!/^[0-9a-f-]{36}$/i.test(workflowId))return reply({error:"Invalid workflow ID."},400);
+   const {data:workflow,error:we}=await db.from("workflow_definitions").select("id").eq("id",workflowId).eq("owner_uid",uid).maybeSingle();
+   if(we)throw we;if(!workflow)return reply({error:"Workflow not found."},404);
+   const {data,error}=await db.from("workflow_versions").select("id,workflow_id,version,name,description,definition,created_at").eq("workflow_id",workflowId).eq("owner_uid",uid).order("version",{ascending:false}).limit(100);
+   if(error)throw error;return reply({versions:data??[]});
   }
   if(action==="list_agents"){
    const {data,error}=await db.from("agent_profiles").select("id,name,description,instructions,workflow_id,status,settings,created_at,updated_at").eq("owner_uid",uid).neq("status","archived").order("updated_at",{ascending:false}).limit(100);

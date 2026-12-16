@@ -4,7 +4,8 @@ import {callSparkData} from "@/lib/supabase/server";
 export const runtime="nodejs";
 export async function GET(request:Request){
   try{await requireSparkUser(request);}catch(error){return authErrorResponse(error);}
-  const result=await callSparkData(request.headers.get("authorization"),{action:"list_workflows"});
+  const workflowId=new URL(request.url).searchParams.get("workflowId");
+  const result=await callSparkData(request.headers.get("authorization"),workflowId?{action:"list_workflow_versions",workflowId}:{action:"list_workflows"});
   return Response.json(result.data,{status:result.status,headers:{"Cache-Control":"no-store"}});
 }
 export async function POST(request:Request){
