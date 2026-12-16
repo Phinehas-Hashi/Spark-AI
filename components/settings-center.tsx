@@ -6,7 +6,7 @@ type Settings={workspace_name:string;theme:"dark";default_model:string;notificat
 const defaults:Settings={workspace_name:"Spark AI Workspace",theme:"dark",default_model:DEFAULT_FREE_CHAT_MODEL,notifications:{securityAlerts:true,usageAlerts:true,productUpdates:false},updated_at:null};
 export default function SettingsCenter({onDefaultModelChange}:{onDefaultModelChange:(model:string)=>void}){
  const {user}=useSparkAuth();
- const [settings,setSettings]=useState<Settings>(defaults),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const [settings,setSettings]=useState<Settings>(defaults),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[founderBusy,setFounderBusy]=useState(false),[founderNotice,setFounderNotice]=useState(""),[founderError,setFounderError]=useState("");
  useEffect(()=>{let live=true;async function load(){if(!user){setLoading(false);return}try{const token=await user.getIdToken();const res=await fetch("/api/settings",{headers:{Authorization:"Bearer "+token},cache:"no-store"});const data=await res.json();if(!res.ok)throw new Error(data.error||"Could not load settings.");const next={...defaults,...(data.settings||{}),notifications:{...defaults.notifications,...(data.settings?.notifications||{})}} as Settings;if(live){setSettings(next);onDefaultModelChange(next.default_model)}}catch(e){if(live)setError(e instanceof Error?e.message:"Could not load settings.")}finally{if(live)setLoading(false)}}void load();return()=>{live=false}},[user,onDefaultModelChange]);
  async function claimFounder(){
   if(!user)return;
