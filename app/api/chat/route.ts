@@ -3,6 +3,16 @@ import {requireSparkUser,authErrorResponse} from "@/lib/spark-ai/auth";
 import {callSparkData} from "@/lib/supabase/server";
 import {DEFAULT_FREE_CHAT_MODEL,isFreeChatModel} from "@/lib/spark-ai/models";
 export const runtime="nodejs";export const maxDuration=60;
+async function verifyZeroListedPrice(model:string):Promise<boolean>{
+ try{
+  const response=await fetch("https://ai-gateway.vercel.sh/v1/models",{cache:"no-store",signal:AbortSignal.timeout(5000)});
+  if(!response.ok)return false;
+  const catalogue:unknown=await response.json();
+  if(!catalogue||typeof catalogue!=="object"||!("data"in catalogue)||!Array.isArray(catalogue.data))return false;
+  const entry=catalogue.data.find((item:unknown)=>!!item&&typeof item==="object"&&"id"in item&&item.id===model) as {pricing?:{input?:unknown;output?:unknown}}|undefined;
+  return !!entry&&entry.pricing!==undefined&&Number(entry.pricing.input)===0&&Number(entry.pricing.output)===0;
+ }catch{return false}
+}
 export async function POST(request:Request){
  try{await requireSparkUser(request)}catch(e){return authErrorResponse(e)}
  if(process.env.SPARK_AI_CHAT_ENABLED!=="true")return Response.json({error:"Spark AI is not enabled in this environment yet."},{status:503});
@@ -13,6 +23,7 @@ export async function POST(request:Request){
  const conversationId=typeof body.conversationId==="string"?body.conversationId:"",incoming=Array.isArray(body.messages)?body.messages:[];
  if(!/^[0-9a-f-]{36}$/i.test(conversationId)||incoming.length===0||incoming.length>30)return Response.json({error:"Invalid conversation request."},{status:400});
  const model=isFreeChatModel(body.model)?body.model:DEFAULT_FREE_CHAT_MODEL;
+ if(!await verifyZeroListedPrice(model))return Response.json({error:"This model is not currently verified as zero-priced. No provider request was made. Select another free model or try again later."},{status:503});
  const last=incoming[incoming.length-1] as {role?:unknown;parts?:unknown};
  const parts=Array.isArray(last?.parts)?last.parts.filter((p):p is {type:"text";text:string}=>!!p&&typeof p==="object"&&"type"in p&&p.type==="text"&&"text"in p&&typeof p.text==="string"):[];
  const userText=parts.map(p=>p.text).join("\n").trim();
@@ -44,7 +55,11 @@ export async function POST(request:Request){
      await callSparkData(authorization,{action:"release_chat",reservationId});
     }
    },
-   onError:async()=>{
+   onError:async({error})=>{
+    console.error("Spark AI provider stream error",error instanceof Error?error.message:"unknown");
+    await callSparkData(authorization,{action:"release_chat",reservationId});
+   },
+   onAbort:async()=>{
     await callSparkData(authorization,{action:"release_chat",reservationId});
    }
   });
