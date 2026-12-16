@@ -21,7 +21,7 @@ export async function extractScannedPdfText(
 
   const bytes = new Uint8Array(await file.arrayBuffer());
   const pdf = await pdfjs.getDocument({ data: bytes, useSystemFonts: true }).promise;
-  const pagesToRead: Array<{ page: number; viewport: ReturnType<Awaited<ReturnType<typeof pdf.getPage>>["getViewport"]> }> = [];
+  const pagesToRead: number[] = [];
 
   try {
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
@@ -32,7 +32,7 @@ export async function extractScannedPdfText(
         .join(" ")
         .trim();
       if (selectableText.length < 20) {
-        pagesToRead.push({ page: pageNumber, viewport: page.getViewport({ scale: 1.35 }) });
+        pagesToRead.push(pageNumber);
       }
       page.cleanup();
     }
@@ -53,10 +53,10 @@ export async function extractScannedPdfText(
 
     try {
       for (let index = 0; index < pagesToRead.length; index += 1) {
-        const item = pagesToRead[index];
+        const pageNumber = pagesToRead[index];
         onProgress?.(`Reading scanned page ${index + 1} of ${pagesToRead.length}…`);
-        const page = await pdf.getPage(item.page);
-        const viewport = item.viewport;
+        const page = await pdf.getPage(pageNumber);
+        const viewport = page.getViewport({ scale: 1.35 });
         const canvas = document.createElement("canvas");
         const context = canvas.getContext("2d", { willReadFrequently: true });
         if (!context) throw new Error("Your browser could not prepare a page for OCR.");
@@ -70,13 +70,13 @@ export async function extractScannedPdfText(
         page.cleanup();
 
         if (text.length > MAX_PAGE_CHARACTERS) {
-          throw new Error(`OCR text on page ${item.page} exceeds the supported page limit.`);
+          throw new Error(`OCR text on page ${pageNumber} exceeds the supported page limit.`);
         }
         totalCharacters += text.length;
         if (totalCharacters > MAX_TOTAL_CHARACTERS) {
           throw new Error("The scanned text exceeds the Knowledge Base OCR size limit.");
         }
-        if (text.length >= 20) recognized.push({ page: item.page, text });
+        if (text.length >= 20) recognized.push({ page: pageNumber, text });
       }
     } finally {
       await worker.terminate();

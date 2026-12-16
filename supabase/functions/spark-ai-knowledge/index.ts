@@ -77,14 +77,16 @@ function parseOcrPages(value: FormDataEntryValue | null): Array<{ page: number; 
   if (!Array.isArray(parsed) || parsed.length > MAX_OCR_PAGES) throw new Error("OCR supports up to 20 scanned pages per document.");
   let total = 0;
   return parsed.map((entry) => {
-    if (!entry || typeof entry !== "object" || !Number.isInteger(entry.page) || entry.page < 1 || typeof entry.text !== "string") {
+    if (!entry || typeof entry !== "object") throw new Error("OCR page data is invalid.");
+    const item = entry as Record<string, unknown>;
+    if (!Number.isInteger(item.page) || Number(item.page) < 1 || typeof item.text !== "string") {
       throw new Error("OCR page data is invalid.");
     }
-    const text = cleanText(entry.text);
+    const text = cleanText(item.text);
     if (text.length > MAX_OCR_PAGE_CHARACTERS) throw new Error("OCR text on a page exceeds the supported limit.");
     total += text.length;
     if (total > MAX_OCR_TOTAL_CHARACTERS) throw new Error("OCR text exceeds the document limit.");
-    return { page: entry.page as number, text };
+    return { page: Number(item.page), text };
   });
 }
 
@@ -102,6 +104,10 @@ async function extractText(bytes: Uint8Array, mime: string, ocrPages: Array<{ pa
           pages.push({ text, page: pageNo });
           if (text.length >= 20) selectablePages.add(pageNo);
         }
+      }
+      const ocrPageNumbers = new Set(ocrPages.map((item) => item.page));
+      for (let index = pages.length - 1; index >= 0; index -= 1) {
+        if (pages[index].page !== null && ocrPageNumbers.has(pages[index].page as number)) pages.splice(index, 1);
       }
       for (const ocr of ocrPages) {
         if (ocr.page > pdf.numPages) throw new Error("OCR page reference is outside this PDF.");
