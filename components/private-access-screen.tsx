@@ -5,7 +5,8 @@ import {useRouter} from "next/navigation";
 import {useSparkAuth} from "@/components/auth-provider";
 import AuthScreen from "@/components/auth-screen";
 import {getFirebaseAuth} from "@/lib/firebase/client";
-import {ShieldCheck,LockKeyhole,ArrowRight,Sparkles} from "lucide-react";
+import {ShieldCheck,LockKeyhole,ArrowRight} from "lucide-react";
+import SparkMark from "@/components/spark-mark";
 
 type Role="founder"|"admin";
 export default function PrivateAccessScreen(){
@@ -19,7 +20,7 @@ export default function PrivateAccessScreen(){
  if(loading)return <main className="auth-shell"><div className="auth-loading">Checking secure identity…</div></main>;
  if(!user)return <AuthScreen/>;
  return <main className="auth-shell"><div className="auth-panel">
-  <div className="auth-brand"><span className="brand-mark"><Sparkles size={19}/></span><span>spark<span>ai</span><small>PRIVATE ACCESS</small></span></div>
+  <div className="auth-brand"><span className="brand-mark"><SparkMark size={19}/></span><span>spark<span>ai</span><small>PRIVATE ACCESS</small></span></div>
   <div className="auth-eyebrow">PRIVILEGED WORKSPACE GATE</div><h1>Confirm your identity.</h1>
   <p className="auth-subtitle">A second sign-in check is required before opening the {role==="founder"?"Founder":"Administrator"} workspace.</p>
   {checking?<div className="auth-privacy">Verifying your workspace role…</div>:role?<>
