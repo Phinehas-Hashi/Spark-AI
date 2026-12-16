@@ -1,16 +1,13 @@
-import {streamText,type ModelMessage} from "ai";
+import {streamText,gateway,type ModelMessage} from "ai";
 import {requireSparkUser,authErrorResponse} from "@/lib/spark-ai/auth";
 import {callSparkData} from "@/lib/supabase/server";
 import {DEFAULT_FREE_CHAT_MODEL,isFreeChatModel} from "@/lib/spark-ai/models";
 export const runtime="nodejs";export const maxDuration=60;
 async function verifyZeroListedPrice(model:string):Promise<boolean>{
  try{
-  const response=await fetch("https://ai-gateway.vercel.sh/v1/models",{cache:"no-store",signal:AbortSignal.timeout(5000)});
-  if(!response.ok)return false;
-  const catalogue:unknown=await response.json();
-  if(!catalogue||typeof catalogue!=="object"||!("data"in catalogue)||!Array.isArray(catalogue.data))return false;
-  const entry=catalogue.data.find((item:unknown)=>!!item&&typeof item==="object"&&"id"in item&&item.id===model) as {pricing?:{input?:unknown;output?:unknown}}|undefined;
-  return !!entry&&entry.pricing!==undefined&&Number(entry.pricing.input)===0&&Number(entry.pricing.output)===0;
+  const catalogue=await gateway.getAvailableModels();
+  const entry=catalogue.models.find(item=>item.id===model);
+  return !!entry&&!!entry.pricing&&Number(entry.pricing.input)===0&&Number(entry.pricing.output)===0&&(entry.pricing as {varies_by_provider?:boolean}).varies_by_provider!==true;
  }catch{return false}
 }
 export async function POST(request:Request){
