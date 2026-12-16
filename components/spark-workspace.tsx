@@ -17,7 +17,7 @@ import { DefaultChatTransport } from "ai";
 import {
   Activity, ArrowUp, AudioLines, Bot, BrainCircuit, ChevronRight, CircleHelp, ClipboardCheck, ShieldCheck,
   Code2, CheckCircle2, FileText, FolderOpen, Globe2, History, Layers3, Menu, MessageSquare,
-  MoreHorizontal, Paperclip, Plus, Send, Settings2, Sparkles, WandSparkles,
+  Paperclip, Plus, Send, Settings2, Sparkles, WandSparkles, LogOut, UserRound,
   X, Zap
 } from "lucide-react";
 
@@ -27,15 +27,15 @@ const navigation = [
   { label: "AI Studio", icon: WandSparkles, section: "MAIN" },
   { label: "Knowledge Base", icon: FolderOpen, section: "WORKSPACE" },
   { label: "AI Agents", icon: Bot, section: "WORKSPACE" },
-  { label: "Tool Registry", icon: ShieldCheck, section: "WORKSPACE" },
-  { label: "Approvals", icon: ClipboardCheck, section: "WORKSPACE" },
-  { label: "Execution History", icon: Activity, section: "WORKSPACE" },
-  { label: "Evaluations", icon: CheckCircle2, section: "WORKSPACE" },
-  { label: "Sandbox & Security", icon: ShieldCheck, section: "WORKSPACE" },
+  { label: "Tool Registry", icon: ShieldCheck, section: "GOVERNANCE", privileged: true },
+  { label: "Approvals", icon: ClipboardCheck, section: "GOVERNANCE", privileged: true },
+  { label: "Execution History", icon: Activity, section: "GOVERNANCE", privileged: true },
+  { label: "Evaluations", icon: CheckCircle2, section: "GOVERNANCE", privileged: true },
+  { label: "Sandbox & Security", icon: ShieldCheck, section: "GOVERNANCE", privileged: true },
   { label: "History", icon: History, section: "WORKSPACE" },
   { label: "Usage", icon: Activity, section: "MANAGE" },
   { label: "Settings", icon: Settings2, section: "MANAGE" },
-  { label: "Administration", icon: ShieldCheck, section: "ADMIN" }
+  { label: "Administration", icon: ShieldCheck, section: "ADMIN", privileged: true }
 ];
 
 const prompts = [
@@ -47,6 +47,7 @@ const prompts = [
 
 export default function SparkWorkspace() {
   const [active, setActive] = useState("Workspace");
+  const [workspaceRole, setWorkspaceRole] = useState<"founder"|"admin"|"member">("member");
   const [selectedModel, setSelectedModel] = useState("nvidia/nemotron-3.5-lightning-free");
   const [usageSummary, setUsageSummary] = useState<{today:{requests:number;inputTokens:number;outputTokens:number};last30Days:{requests:number;inputTokens:number;outputTokens:number};month?:{requests:number;inputTokens:number;outputTokens:number};plan?:"free"|"premium";aiEnabled?:boolean;limits?:{dailyRequests:number;monthlyRequests:number;maxInputTokens:number;maxOutputTokens:number};remaining?:{dailyRequests:number;monthlyRequests:number}}|null>(null);
   const [usageLoading, setUsageLoading] = useState(false);
@@ -87,7 +88,9 @@ export default function SparkWorkspace() {
         if (!live) return;
         if (response.ok) {
           const data = await response.json();
-          if (data.member?.role === "founder" || data.member?.role === "admin") {
+          const role = data.member?.role;
+          if (role === "founder" || role === "admin" || role === "member") setWorkspaceRole(role);
+          if (role === "founder" || role === "admin") {
             router.replace("/private-access");
             return;
           }
@@ -255,10 +258,10 @@ export default function SparkWorkspace() {
         </button>
 
         <div className="nav-scroll">
-          {["MAIN", "WORKSPACE", "MANAGE", "ADMIN"].map(section => (
+          {["MAIN", "WORKSPACE", "GOVERNANCE", "MANAGE", "ADMIN"].map(section => (
             <div className="nav-group" key={section}>
               <p className="nav-label">{section}</p>
-              {navigation.filter(item => item.section === section).map(item => {
+              {navigation.filter(item => item.section === section && (!item.privileged || workspaceRole === "founder" || workspaceRole === "admin")).map(item => {
                 const Icon = item.icon;
                 return <button key={item.label} className={`nav-item ${active === item.label ? "active" : ""}`} onClick={() => { setActive(item.label); setMobileNav(false); }}>
                   <Icon size={17} strokeWidth={1.8} /><span>{item.label}</span>
@@ -276,9 +279,10 @@ export default function SparkWorkspace() {
             <div className="plan-meter"><span /></div>
             <small>Provider access is configured by the workspace owner.</small>
           </div>
-          <div className="profile-row">
-            <div className="avatar">S</div><span className="profile-copy"><strong>{user.displayName || user.email || "Spark account"}</strong><small>Signed in</small></span><MoreHorizontal size={18} />
-          </div>
+          <button className="profile-row" onClick={() => { setActive("Settings"); setMobileNav(false); }} aria-label="Open profile and personalization settings">
+            <div className="avatar">{(user.displayName || user.email || "S").slice(0,1).toUpperCase()}</div><span className="profile-copy"><strong>{user.displayName || user.email || "Spark account"}</strong><small>Profile & personalization</small></span><UserRound size={16} />
+          </button>
+          <button className="sidebar-logout" onClick={async () => { sessionStorage.removeItem("sparkai:privileged:" + user.uid); const { signOut } = await import("firebase/auth"); const { getFirebaseAuth } = await import("@/lib/firebase/client"); await signOut(getFirebaseAuth()); }}><LogOut size={15}/><span>Log out</span></button>
         </div>
       </aside>
 
@@ -291,7 +295,7 @@ export default function SparkWorkspace() {
           <div className="top-actions">
             <div className="system-status"><span className="status-dot" /> Secure session</div>
             <button className="icon-button help-button" aria-label="Help"><CircleHelp size={18} /></button>
-            <button className="top-avatar" title="Sign out" onClick={async () => { sessionStorage.removeItem("sparkai:privileged:" + user.uid); const { signOut } = await import("firebase/auth"); const { getFirebaseAuth } = await import("@/lib/firebase/client"); await signOut(getFirebaseAuth()); }}>S</button>
+            <button className="top-avatar" title="Profile settings" onClick={() => setActive("Settings")}>{(user.displayName || user.email || "S").slice(0,1).toUpperCase()}</button>
           </div>
         </header>
 
@@ -488,7 +492,7 @@ export default function SparkWorkspace() {
             <div className="usage-note">{usageLoading ? "Loading usage records…" : "Usage reporting reads private daily records. Daily and monthly limits are enforced before provider calls. Model availability and zero pricing can change; paid-model fallback is blocked."}</div>
           </div>
         ) : active === "Settings" ? (
-          <SettingsCenter onDefaultModelChange={setSelectedModel} />
+          <SettingsCenter onDefaultModelChange={setSelectedModel} userId={user.uid} userEmail={user.email || ""} />
         ) : active === "Administration" ? (
           <AdminCenter />
         ) : active === "History" ? (
