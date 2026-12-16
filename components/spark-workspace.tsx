@@ -32,7 +32,8 @@ const prompts = [
 
 export default function SparkWorkspace() {
   const [active, setActive] = useState("Workspace");
-  const [usageSummary, setUsageSummary] = useState<{today:{requests:number;inputTokens:number;outputTokens:number};last30Days:{requests:number;inputTokens:number;outputTokens:number}}|null>(null);
+  const [selectedModel, setSelectedModel] = useState("nvidia/nemotron-3.5-lightning-free");
+  const [usageSummary, setUsageSummary] = useState<{today:{requests:number;inputTokens:number;outputTokens:number};last30Days:{requests:number;inputTokens:number;outputTokens:number};month?:{requests:number;inputTokens:number;outputTokens:number};plan?:"free"|"premium";aiEnabled?:boolean;limits?:{dailyRequests:number;monthlyRequests:number;maxInputTokens:number;maxOutputTokens:number};remaining?:{dailyRequests:number;monthlyRequests:number}}|null>(null);
   const [usageLoading, setUsageLoading] = useState(false);
   const [usageError, setUsageError] = useState("");
   const [usageRefreshKey, setUsageRefreshKey] = useState(0);
@@ -48,8 +49,8 @@ export default function SparkWorkspace() {
   const transport = useMemo(() => new DefaultChatTransport({
     api: "/api/chat",
     headers: async () => ({ Authorization: user ? `Bearer ${await user.getIdToken()}` : "" }),
-    body: () => ({ conversationId }),
-  }), [user, conversationId]);
+    body: () => ({ conversationId, model: selectedModel }),
+  }), [user, conversationId, selectedModel]);
   const { messages, sendMessage, setMessages, status, error, stop } = useChat({ transport });
 
   useEffect(() => {
@@ -241,12 +242,13 @@ export default function SparkWorkspace() {
             </div>
 
             <div className="model-row">
-              <div className="model-select model-static">
+              <label className="model-select model-static" style={{display:"flex",alignItems:"center",gap:10}}>
                 <span className="model-symbol"><Sparkles size={14} /></span>
-                <span className="model-text"><small>MODEL ROUTING</small><strong>Workspace default</strong></span>
-              </div>
-              <span className="routing-note"><Zap size={13} /> Server-side model configuration</span>
+                <span className="model-text"><small>FREE MODEL</small><strong><select aria-label="Choose free AI model" value={selectedModel} onChange={e=>setSelectedModel(e.target.value)} style={{maxWidth:220,background:"transparent",border:0,color:"inherit",font:"inherit",outline:"none"}}><option value="nvidia/nemotron-3.5-lightning-free">Nemotron 3.5 Lightning</option><option value="recursive/flint-v1.1">Flint v1.1</option><option value="reflection/beam-contributor">Beam 1.0 Contributor</option><option value="stealth/glyph-cluster">Glyph Cluster</option><option value="subquadratic/subq-savant-1.4">SubQ Savant 1.4</option></select></strong></span>
+              </label>
+              <span className="routing-note"><Zap size={13} /> Zero-listed-price models only</span>
             </div>
+            <p style={{margin:"-12px 0 18px",fontSize:10,lineHeight:1.6,color:"#9294a0"}}>Free providers may retain prompts or use them to improve models. Do not submit passwords, payment credentials or sensitive account details.</p>
 
             {messages.length > 0 && (
               <div className="conversation-feed" aria-live="polite">
@@ -317,14 +319,14 @@ export default function SparkWorkspace() {
             `}</style>
             <div className="usage-head"><div><div className="eyebrow"><span className="eyebrow-line" /> ACCOUNT & CONSUMPTION</div><h1>Usage<span>.</span></h1><p>Review recorded Spark AI activity and account consumption.</p></div><button className="usage-refresh" onClick={() => setUsageRefreshKey(v => v + 1)} disabled={usageLoading}><Activity size={14} /> {usageLoading ? "Refreshing…" : "Refresh"}</button></div>
             {usageError && <div className="usage-error" role="alert">{usageError}</div>}
-            <div className="usage-plan"><div className="usage-plan-top"><strong>Preview account</strong><em>PLAN NOT ASSIGNED</em></div><p>Free and Premium allowances, billing status and hard usage limits will be configured in the account plans milestone. No paid subscription is active from this screen.</p></div>
+            <div className="usage-plan"><div className="usage-plan-top"><strong>{usageSummary?.plan==="premium"?"Premium account":"Free account"}</strong><em>{usageSummary?.aiEnabled===false?"AI SUSPENDED":usageSummary?.plan==="premium"?"PREMIUM":"FREE TIER"}</em></div><p>Daily allowance: {usageSummary?.limits?.dailyRequests??5} requests · Monthly allowance: {usageSummary?.limits?.monthlyRequests??50} requests. Only server-approved zero-listed-price models are permitted; paid-model fallback is disabled.</p><p style={{marginTop:8}}>Remaining today: {usageSummary?.remaining?.dailyRequests??5} · Remaining this month: {usageSummary?.remaining?.monthlyRequests??50}</p></div>
             <div className="usage-grid">
-              <div className="usage-card"><small>TODAY · REQUESTS</small><strong>{usageLoading ? "—" : (usageSummary?.today.requests ?? 0).toLocaleString()}</strong><span>Requests started today (UTC)</span></div>
+              <div className="usage-card"><small>TODAY · REQUESTS</small><strong>{usageLoading ? "—" : (usageSummary?.today.requests ?? 0).toLocaleString()}</strong><span>Successful requests today (UTC)</span></div>
               <div className="usage-card"><small>TODAY · TOKENS</small><strong>{usageLoading ? "—" : ((usageSummary?.today.inputTokens ?? 0)+(usageSummary?.today.outputTokens ?? 0)).toLocaleString()}</strong><span>Input and output tokens recorded</span></div>
               <div className="usage-card"><small>LAST 30 DAYS · REQUESTS</small><strong>{usageLoading ? "—" : (usageSummary?.last30Days.requests ?? 0).toLocaleString()}</strong><span>Recorded request activity</span></div>
               <div className="usage-card"><small>LAST 30 DAYS · TOKENS</small><strong>{usageLoading ? "—" : ((usageSummary?.last30Days.inputTokens ?? 0)+(usageSummary?.last30Days.outputTokens ?? 0)).toLocaleString()}</strong><span>Input and output tokens recorded</span></div>
             </div>
-            <div className="usage-note">{usageLoading ? "Loading usage records…" : "Usage reporting reads your private daily usage records. AI generation remains disabled, and no usage limits or billing charges are being applied yet."}</div>
+            <div className="usage-note">{usageLoading ? "Loading usage records…" : "Usage reporting reads private daily records. Daily and monthly limits are enforced before provider calls. Model availability and zero pricing can change; paid-model fallback is blocked."}</div>
           </div>
         ) : active === "History" ? (
           <div className="history-page">

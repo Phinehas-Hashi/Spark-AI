@@ -27,18 +27,55 @@ Deno.serve(async(request:Request)=>{
  const action=typeof body.action==="string"?body.action:"";
  try{
   if(action==="get_usage"){
-   const today=new Date().toISOString().slice(0,10),start=new Date(Date.now()-29*86400000).toISOString().slice(0,10);
-   const {data,error}=await db.from("usage_daily").select("usage_date,request_count,input_tokens,output_tokens").eq("owner_uid",uid).gte("usage_date",start).lte("usage_date",today).order("usage_date",{ascending:false});
-   if(error)throw error;
+   const today=new Date().toISOString().slice(0,10),monthStart=today.slice(0,7)+"-01",start=new Date(Date.now()-29*86400000).toISOString().slice(0,10);
+   const [{data,error},{data:entitlement,error:entitlementError}]=await Promise.all([
+    db.from("usage_daily").select("usage_date,request_count,input_tokens,output_tokens").eq("owner_uid",uid).gte("usage_date",start).lte("usage_date",today).order("usage_date",{ascending:false}),
+    db.from("account_entitlements").select("plan,ai_enabled").eq("owner_uid",uid).maybeSingle()
+   ]);
+   if(error)throw error;if(entitlementError)throw entitlementError;
    const rows=data??[],sum=(items:typeof rows)=>items.reduce((a,r)=>({requests:a.requests+Number(r.request_count||0),inputTokens:a.inputTokens+Number(r.input_tokens||0),outputTokens:a.outputTokens+Number(r.output_tokens||0)}),{requests:0,inputTokens:0,outputTokens:0});
-   return reply({today:sum(rows.filter(r=>r.usage_date===today)),last30Days:sum(rows)});
+   const plan=entitlement?.plan==="premium"?"premium":"free",limits=plan==="premium"?{dailyRequests:30,monthlyRequests:500,maxInputTokens:8000,maxOutputTokens:1500}:{dailyRequests:5,monthlyRequests:50,maxInputTokens:4000,maxOutputTokens:768};
+   const monthUsage=sum(rows.filter(r=>r.usage_date>=monthStart));
+   const todayUsage=sum(rows.filter(r=>r.usage_date===today));
+   return reply({plan,aiEnabled:entitlement?.ai_enabled??true,today:todayUsage,last30Days:sum(rows),month:monthUsage,limits,remaining:{dailyRequests:Math.max(0,limits.dailyRequests-todayUsage.requests),monthlyRequests:Math.max(0,limits.monthlyRequests-monthUsage.requests)}});
   }
   if(action==="list_conversations"){const {data,error}=await db.from("conversations").select("id,title,status,created_at,updated_at,last_message_at").eq("owner_uid",uid).eq("status","active").order("last_message_at",{ascending:false}).limit(50);if(error)throw error;return reply({conversations:data??[]})}
   if(action==="create_conversation"){const title=typeof body.title==="string"?body.title.trim().slice(0,120):"New conversation";const {data,error}=await db.from("conversations").insert({owner_uid:uid,title:title||"New conversation"}).select("id,title,status,created_at,updated_at,last_message_at").single();if(error)throw error;return reply({conversation:data},201)}
   if(action==="get_conversation"){const id=typeof body.conversationId==="string"?body.conversationId:"";if(!/^[0-9a-f-]{36}$/i.test(id))return reply({error:"Invalid conversation."},400);const {data:conversation,error}=await db.from("conversations").select("id,title,status,created_at,updated_at,last_message_at").eq("id",id).eq("owner_uid",uid).eq("status","active").maybeSingle();if(error)throw error;if(!conversation)return reply({error:"Conversation not found."},404);const {data:messages,error:me}=await db.from("messages").select("id,role,content,model,created_at").eq("conversation_id",id).eq("owner_uid",uid).order("created_at",{ascending:true}).limit(100);if(me)throw me;return reply({conversation,messages:messages??[]})}
   if(action==="archive_conversation"){const id=typeof body.conversationId==="string"?body.conversationId:"";if(!/^[0-9a-f-]{36}$/i.test(id))return reply({error:"Invalid conversation."},400);const {data,error}=await db.from("conversations").update({status:"archived",updated_at:new Date().toISOString()}).eq("id",id).eq("owner_uid",uid).eq("status","active").select("id").maybeSingle();if(error)throw error;if(!data)return reply({error:"Conversation not found."},404);return reply({archived:true})}
-  if(action==="prepare_chat"){const id=typeof body.conversationId==="string"?body.conversationId:"",message=typeof body.message==="string"?body.message.trim():"";if(!/^[0-9a-f-]{36}$/i.test(id)||!message||message.length>4000)return reply({error:"Provide a valid conversation and a message of up to 4,000 characters."},400);const {data:conversation,error:ce}=await db.from("conversations").select("id,title").eq("id",id).eq("owner_uid",uid).eq("status","active").maybeSingle();if(ce)throw ce;if(!conversation)return reply({error:"Conversation not found."},404);const {data:history,error:he}=await db.from("messages").select("role,content").eq("conversation_id",id).eq("owner_uid",uid).order("created_at",{ascending:false}).limit(20);if(he)throw he;const {error:se}=await db.from("messages").insert({conversation_id:id,owner_uid:uid,role:"user",content:message});if(se)throw se;const {error:usageError}=await db.rpc("increment_usage",{p_owner_uid:uid,p_usage_date:new Date().toISOString().slice(0,10),p_request_count:1,p_input_tokens:0,p_output_tokens:0});if(usageError)throw usageError;return reply({conversation,history:(history??[]).reverse()})}
-  if(action==="save_assistant"){const id=typeof body.conversationId==="string"?body.conversationId:"",content=typeof body.content==="string"?body.content.trim().slice(0,24000):"",model=typeof body.model==="string"?body.model.slice(0,160):null;if(!/^[0-9a-f-]{36}$/i.test(id)||!content)return reply({error:"Invalid assistant message."},400);const {data:conversation,error:ce}=await db.from("conversations").select("id,title").eq("id",id).eq("owner_uid",uid).eq("status","active").maybeSingle();if(ce)throw ce;if(!conversation)return reply({error:"Conversation not found."},404);const {error:se}=await db.from("messages").insert({conversation_id:id,owner_uid:uid,role:"assistant",content,model});if(se)throw se;const now=new Date().toISOString(),title=conversation.title==="New conversation"&&typeof body.firstUserMessage==="string"?(body.firstUserMessage.trim().slice(0,80)||conversation.title):conversation.title;const {error:ue}=await db.from("conversations").update({title,updated_at:now,last_message_at:now}).eq("id",id).eq("owner_uid",uid);if(ue)throw ue;const inputTokens=Number.isFinite(Number(body.inputTokens))?Math.max(0,Math.min(10000000,Math.trunc(Number(body.inputTokens)))):0;const outputTokens=Number.isFinite(Number(body.outputTokens))?Math.max(0,Math.min(10000000,Math.trunc(Number(body.outputTokens)))):0;const {error:usageError}=await db.rpc("increment_usage",{p_owner_uid:uid,p_usage_date:new Date().toISOString().slice(0,10),p_request_count:0,p_input_tokens:inputTokens,p_output_tokens:outputTokens});if(usageError)throw usageError;return reply({saved:true})}
+  if(action==="prepare_chat"){
+   const id=typeof body.conversationId==="string"?body.conversationId:"",message=typeof body.message==="string"?body.message.trim():"";
+   if(!/^[0-9a-f-]{36}$/i.test(id)||!message||message.length>12000)return reply({error:"Provide a valid conversation and a message of up to 12,000 characters."},400);
+   const {data:conversation,error:ce}=await db.from("conversations").select("id,title").eq("id",id).eq("owner_uid",uid).eq("status","active").maybeSingle();
+   if(ce)throw ce;if(!conversation)return reply({error:"Conversation not found."},404);
+   const {data:history,error:he}=await db.from("messages").select("role,content").eq("conversation_id",id).eq("owner_uid",uid).order("created_at",{ascending:false}).limit(20);
+   if(he)throw he;
+   const historyRows=(history??[]).reverse(),estimated=Math.ceil((message.length+historyRows.reduce((n,r)=>n+r.content.length,0)+260)/4);
+   const {data:reservation,error:re}=await db.rpc("reserve_chat_quota",{p_owner_uid:uid,p_estimated_input_tokens:estimated});
+   if(re)throw re;
+   if(!reservation?.allowed){
+    const status=reservation?.reason==="daily_limit"||reservation?.reason==="monthly_limit"?429:reservation?.reason==="access_suspended"?403:reservation?.reason==="input_limit"?413:400;
+    return reply({error:reservation?.reason==="daily_limit"?"Daily request allowance reached.":reservation?.reason==="monthly_limit"?"Monthly request allowance reached.":reservation?.reason==="access_suspended"?"Spark AI access is suspended.":reservation?.reason==="input_limit"?"This conversation exceeds your plan's input-token allowance.":"This request could not be reserved.",reason:reservation?.reason,plan:reservation?.plan,limits:{daily:reservation?.dailyLimit,monthly:reservation?.monthlyLimit,input:reservation?.maxInputTokens}},status);
+   }
+   const {error:se}=await db.from("messages").insert({conversation_id:id,owner_uid:uid,role:"user",content:message});
+   if(se){await db.rpc("release_chat_reservation",{p_owner_uid:uid,p_reservation_id:reservation.reservationId});throw se;}
+   return reply({conversation,history:historyRows,reservationId:reservation.reservationId,plan:reservation.plan,maxOutputTokens:reservation.maxOutputTokens,remaining:{dailyRequests:Math.max(0,reservation.dailyLimit-reservation.dailyUsed),monthlyRequests:Math.max(0,reservation.monthlyLimit-reservation.monthlyUsed)}});
+  }
+  if(action==="complete_chat"){
+   const reservationId=typeof body.reservationId==="string"?body.reservationId:"";
+   const inputTokens=Number.isFinite(Number(body.inputTokens))?Math.max(0,Math.min(10000000,Math.trunc(Number(body.inputTokens)))):0;
+   const outputTokens=Number.isFinite(Number(body.outputTokens))?Math.max(0,Math.min(10000000,Math.trunc(Number(body.outputTokens)))):0;
+   if(!/^[0-9a-f-]{36}$/i.test(reservationId))return reply({error:"Invalid quota reservation."},400);
+   const {data,error}=await db.rpc("complete_chat_reservation",{p_owner_uid:uid,p_reservation_id:reservationId,p_input_tokens:inputTokens,p_output_tokens:outputTokens});
+   if(error)throw error;if(!data)return reply({error:"Quota reservation was not active."},409);return reply({completed:true});
+  }
+  if(action==="release_chat"){
+   const reservationId=typeof body.reservationId==="string"?body.reservationId:"";
+   if(!/^[0-9a-f-]{36}$/i.test(reservationId))return reply({error:"Invalid quota reservation."},400);
+   const {data,error}=await db.rpc("release_chat_reservation",{p_owner_uid:uid,p_reservation_id:reservationId});
+   if(error)throw error;return reply({released:Boolean(data)});
+  }
+  if(action==="save_assistant"){const id=typeof body.conversationId==="string"?body.conversationId:"",content=typeof body.content==="string"?body.content.trim().slice(0,24000):"",model=typeof body.model==="string"?body.model.slice(0,160):null;if(!/^[0-9a-f-]{36}$/i.test(id)||!content)return reply({error:"Invalid assistant message."},400);const {data:conversation,error:ce}=await db.from("conversations").select("id,title").eq("id",id).eq("owner_uid",uid).eq("status","active").maybeSingle();if(ce)throw ce;if(!conversation)return reply({error:"Conversation not found."},404);const {error:se}=await db.from("messages").insert({conversation_id:id,owner_uid:uid,role:"assistant",content,model});if(se)throw se;const now=new Date().toISOString(),title=conversation.title==="New conversation"&&typeof body.firstUserMessage==="string"?(body.firstUserMessage.trim().slice(0,80)||conversation.title):conversation.title;const {error:ue}=await db.from("conversations").update({title,updated_at:now,last_message_at:now}).eq("id",id).eq("owner_uid",uid);if(ue)throw ue;const inputTokens=Number.isFinite(Number(body.inputTokens))?Math.max(0,Math.min(10000000,Math.trunc(Number(body.inputTokens)))):0;const outputTokens=Number.isFinite(Number(body.outputTokens))?Math.max(0,Math.min(10000000,Math.trunc(Number(body.outputTokens)))):0;return reply({saved:true})}
   return reply({error:"Unknown data operation."},400);
  }catch(error){console.error("Spark AI data operation failed",error instanceof Error?error.message:"unknown");return reply({error:"Spark AI data operation failed."},500)}
 });
