@@ -102,6 +102,15 @@ Deno.serve(async(request:Request)=>{
    const {data:preferences,error:preferencesError}=await db.from("user_preferences").select("display_name,response_style,tone,language,density,updated_at").eq("owner_uid",uid).maybeSingle();if(preferencesError)throw preferencesError;
    return reply({settings:data,profile:{displayName:preferences?.display_name??""},personalization:{responseStyle:preferences?.response_style??"balanced",tone:preferences?.tone??"professional",language:preferences?.language??"auto",density:preferences?.density??"comfortable"},preferencesUpdatedAt:preferences?.updated_at??null});
   }
+  if(action==="save_preferences"){
+   const {data:existing,error:existingError}=await db.from("user_preferences").select("display_name,response_style,tone,language,density").eq("owner_uid",uid).maybeSingle();if(existingError)throw existingError;
+   const valid=(value:unknown,allowed:string[],fallback:string)=>typeof value==="string"&&allowed.includes(value)?value:fallback;
+   const profileName=typeof body.profileDisplayName==="string"?body.profileDisplayName.trim().slice(0,60):existing?.display_name??"";
+   const prefs=body.personalization&&typeof body.personalization==="object"&&!Array.isArray(body.personalization)?body.personalization as Record<string,unknown>:{};
+   const record={owner_uid:uid,display_name:profileName,response_style:valid(prefs.responseStyle,["concise","balanced","detailed"],existing?.response_style??"balanced"),tone:valid(prefs.tone,["professional","friendly"],existing?.tone??"professional"),language:valid(prefs.language,["auto","en"],existing?.language??"auto"),density:valid(prefs.density,["comfortable","compact"],existing?.density??"comfortable"),updated_at:new Date().toISOString()};
+   const {data,error}=await db.from("user_preferences").upsert(record,{onConflict:"owner_uid"}).select("display_name,response_style,tone,language,density,updated_at").single();if(error)throw error;
+   return reply({profile:{displayName:data.display_name},personalization:{responseStyle:data.response_style,tone:data.tone,language:data.language,density:data.density},preferencesUpdatedAt:data.updated_at});
+  }
   if(action==="get_usage"){
    const today=new Date().toISOString().slice(0,10),monthStart=today.slice(0,7)+"-01",start=new Date(Date.now()-29*86400000).toISOString().slice(0,10);
    const [{data,error},{data:entitlement,error:entitlementError}]=await Promise.all([
