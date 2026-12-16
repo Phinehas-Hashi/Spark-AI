@@ -38,8 +38,24 @@ Deno.serve(async(req:Request)=>{
   if(!active||(!founder&&!admin))return reply({error:"Workspace administration access is required."},403);
   if(action==="get_workspace"){
    const {data:members,error}=await db.from("workspace_members").select("member_uid,email,display_name,role,status,created_at,updated_at").eq("workspace_key","spark-ai").order("created_at");if(error)throw error;
-   let invitations:unknown[]=[];if(founder){const r=await db.from("workspace_invitations").select("id,email,role,status,expires_at,created_at").eq("workspace_key","spark-ai").eq("status","pending").order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;invitations=r.data??[]}
-   return reply({member:{email:m.email,role:m.role,status:m.status},members:members??[],invitations,permissions:{invite:founder,manageMembers:founder,viewAudit:founder}});
+   let invitations:unknown[]=[];let platformOverview:Record<string,unknown>|null=null;
+   if(founder){
+    const inviteResult=await db.from("workspace_invitations").select("id,email,role,status,expires_at,created_at").eq("workspace_key","spark-ai").eq("status","pending").order("created_at",{ascending:false}).limit(100);if(inviteResult.error)throw inviteResult.error;invitations=inviteResult.data??[];
+    const since=new Date(Date.now()-29*86400000).toISOString().slice(0,10),today=new Date().toISOString().slice(0,10),monthStart=today.slice(0,7)+"-01";
+    const [usageResult,entitlementResult,settingsResult]=await Promise.all([
+     db.from("usage_daily").select("owner_uid,usage_date,request_count,input_tokens,output_tokens").gte("usage_date",since).order("usage_date",{ascending:false}).limit(5000),
+     db.from("account_entitlements").select("owner_uid,plan,ai_enabled").limit(1000),
+     db.from("workspace_settings").select("workspace_name,default_model,updated_at").eq("owner_uid",uid).maybeSingle()
+    ]);
+    if(usageResult.error)throw usageResult.error;if(entitlementResult.error)throw entitlementResult.error;if(settingsResult.error)throw settingsResult.error;
+    const activeUids=new Set((members??[]).filter(x=>x.status==="active").map(x=>x.member_uid));
+    const usage=(usageResult.data??[]).filter(x=>activeUids.has(x.owner_uid));
+    const sum=(rows:typeof usage)=>rows.reduce((a,x)=>({requests:a.requests+Number(x.request_count||0),inputTokens:a.inputTokens+Number(x.input_tokens||0),outputTokens:a.outputTokens+Number(x.output_tokens||0)}),{requests:0,inputTokens:0,outputTokens:0});
+    const entitlements=entitlementResult.data??[];
+    const memberUsage=(members??[]).map(x=>({memberUid:x.member_uid,email:x.email,role:x.role,status:x.status,...sum(usage.filter(u=>u.owner_uid===x.member_uid))}));
+    platformOverview={workspaceName:settingsResult.data?.workspace_name??"Spark AI Workspace",defaultModel:settingsResult.data?.default_model??null,updatedAt:settingsResult.data?.updated_at??null,today:sum(usage.filter(x=>x.usage_date===today)),month:sum(usage.filter(x=>x.usage_date>=monthStart)),last30Days:sum(usage),aiEnabledAccounts:entitlements.filter(x=>x.ai_enabled===true&&activeUids.has(x.owner_uid)).length,freeAccounts:entitlements.filter(x=>x.plan==="free"&&activeUids.has(x.owner_uid)).length,premiumAccounts:entitlements.filter(x=>x.plan==="premium"&&activeUids.has(x.owner_uid)).length,memberUsage};
+   }
+   return reply({member:{email:m.email,role:m.role,status:m.status},members:members??[],invitations,platformOverview,permissions:{invite:founder,manageMembers:founder,viewAudit:founder}});
   }
   if(action==="create_invitation"){
    if(!founder)return reply({error:"Only the Founder can invite workspace administrators."},403);if(!verified)return reply({error:"Verify your email before inviting a member."},403);
