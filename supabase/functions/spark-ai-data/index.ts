@@ -114,6 +114,63 @@ Deno.serve(async(request:Request)=>{
    const {data,error}=await db.from("agent_profiles").insert({...record,owner_uid:uid}).select("id,name,description,instructions,workflow_id,status,settings,created_at,updated_at").single();
    if(error)throw error;return reply({agent:data},201);
   }
+
+  if(action==="list_tools"){
+   const {data,error}=await db.from("tool_definitions").select("id,slug,name,description,input_schema,permission_scopes,enabled,requires_approval,execution_kind,created_at,updated_at").eq("owner_uid",uid).order("created_at",{ascending:false}).limit(100);
+   if(error)throw error;return reply({tools:data??[],allowedScopes:["workspace.read","workspace.write","knowledge.read","knowledge.write","workflow.read","workflow.write"]});
+  }
+  if(action==="register_tool"){
+   const slug=typeof body.slug==="string"?body.slug.trim().toLowerCase():"",name=typeof body.name==="string"?body.name.trim().slice(0,100):"",description=typeof body.description==="string"?body.description.trim().slice(0,1000):"",inputSchema=body.inputSchema,scopes=body.permissionScopes;
+   const allowedScopes=new Set(["workspace.read","workspace.write","knowledge.read","knowledge.write","workflow.read","workflow.write"]);
+   if(!/^[a-z][a-z0-9_-]{1,63}$/.test(slug)||!name)return reply({error:"Provide a valid tool slug and name."},400);
+   if(!Array.isArray(scopes)||scopes.length>6||scopes.some((s)=>typeof s!=="string"||!allowedScopes.has(s))||new Set(scopes).size!==scopes.length)return reply({error:"One or more permission scopes are not allowlisted."},400);
+   if(!inputSchema||typeof inputSchema!=="object"||Array.isArray(inputSchema)||inputSchema.type!=="object"||inputSchema.additionalProperties!==false||!inputSchema.properties||typeof inputSchema.properties!=="object"||Array.isArray(inputSchema.properties)||Object.keys(inputSchema.properties).length>20)return reply({error:"Use a restricted object input schema with additionalProperties=false and at most 20 fields."},400);
+   const allowedTypes=new Set(["string","number","integer","boolean"]),allowedFieldKeys=new Set(["type","description","enum","minimum","maximum","minLength","maxLength"]);
+   for(const [key,field] of Object.entries(inputSchema.properties as Record<string,unknown>)){
+    if(!/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(key)||!field||typeof field!=="object"||Array.isArray(field))return reply({error:"The input schema contains an invalid field."},400);
+    const spec=field as Record<string,unknown>;if(typeof spec.type!=="string"||!allowedTypes.has(spec.type)||Object.keys(spec).some(k=>!allowedFieldKeys.has(k)))return reply({error:"Only simple string, number, integer and boolean fields are supported."},400);
+    if(spec.description!==undefined&&(typeof spec.description!=="string"||spec.description.length>240))return reply({error:"A field description is too long."},400);
+    if(spec.enum!==undefined&&(!Array.isArray(spec.enum)||spec.enum.length>20||spec.enum.some(v=>!["string","number","boolean"].includes(typeof v))))return reply({error:"A field enum is invalid."},400);
+   }
+   if(inputSchema.required!==undefined&&(!Array.isArray(inputSchema.required)||inputSchema.required.some((k)=>typeof k!=="string"||!(k in inputSchema.properties))))return reply({error:"Required fields must match declared input properties."},400);
+   if(JSON.stringify(inputSchema).length>12000)return reply({error:"The input schema is too large."},413);
+   const cleanSchema={type:"object",properties:inputSchema.properties,required:Array.isArray(inputSchema.required)?inputSchema.required:[],additionalProperties:false};
+   const {data,error}=await db.from("tool_definitions").insert({owner_uid:uid,slug,name,description,input_schema:cleanSchema,permission_scopes:scopes,enabled:false,requires_approval:true,execution_kind:"manual"}).select("id,slug,name,description,input_schema,permission_scopes,enabled,requires_approval,execution_kind,created_at,updated_at").single();
+   if(error){if(error.code==="23505")return reply({error:"A tool with this slug already exists."},409);throw error;}return reply({tool:data,executionEnabled:false},201);
+  }
+  if(action==="request_tool_review"){
+   const toolId=typeof body.toolId==="string"?body.toolId:"",requestedScopes=body.requestedScopes,summary=body.inputSummary;
+   if(!/^[0-9a-f-]{36}$/i.test(toolId)||!Array.isArray(requestedScopes)||requestedScopes.length===0||requestedScopes.length>6||!summary||typeof summary!=="object"||Array.isArray(summary)||JSON.stringify(summary).length>8000)return reply({error:"Provide a tool, requested scopes and a short input summary."},400);
+   const {data:tool,error:te}=await db.from("tool_definitions").select("id,slug,permission_scopes,requires_approval,enabled").eq("id",toolId).eq("owner_uid",uid).maybeSingle();
+   if(te)throw te;if(!tool)return reply({error:"Tool not found."},404);
+   if(requestedScopes.some((s)=>typeof s!=="string"||!tool.permission_scopes.includes(s))||new Set(requestedScopes).size!==requestedScopes.length)return reply({error:"Requested scopes must be a subset of the tool's registered scopes."},403);
+   const {data:run,error:re}=await db.from("agent_runs").insert({owner_uid:uid,status:"waiting_approval",input:{review_only:true,tool_slug:tool.slug}}).select("id").single();
+   if(re)throw re;
+   const {data:approval,error:ae}=await db.from("approval_requests").insert({owner_uid:uid,run_id:run.id,tool_slug:tool.slug,requested_scope:requestedScopes,input_summary:summary,status:"pending"}).select("id,run_id,tool_slug,requested_scope,input_summary,status,expires_at,created_at").single();
+   if(ae)throw ae;
+   const {error:ee}=await db.from("execution_events").insert({owner_uid:uid,run_id:run.id,event_type:"approval_requested",message:"Permission review requested. No tool execution is attached to this request.",metadata:{approval_id:approval.id,tool_slug:tool.slug}});
+   if(ee)throw ee;return reply({approval,executionEnabled:false},201);
+  }
+  if(action==="list_tool_reviews"){
+   const {data,error}=await db.from("approval_requests").select("id,run_id,tool_slug,requested_scope,input_summary,status,decision_note,decided_at,expires_at,created_at").eq("owner_uid",uid).order("created_at",{ascending:false}).limit(100);
+   if(error)throw error;return reply({approvals:data??[]});
+  }
+  if(action==="decide_tool_review"){
+   const approvalId=typeof body.approvalId==="string"?body.approvalId:"",decision=body.decision,note=typeof body.note==="string"?body.note.trim().slice(0,1000):"";
+   if(!/^[0-9a-f-]{36}$/i.test(approvalId)||!["approved","denied"].includes(String(decision)))return reply({error:"Provide a valid approval and decision."},400);
+   const {data:existing,error:le}=await db.from("approval_requests").select("id,run_id,tool_slug,status,expires_at").eq("id",approvalId).eq("owner_uid",uid).maybeSingle();
+   if(le)throw le;if(!existing)return reply({error:"Approval request not found."},404);
+   if(existing.status!=="pending")return reply({error:"This approval request has already been decided."},409);
+   if(new Date(existing.expires_at).getTime()<=Date.now()){
+    const {error:xe}=await db.from("approval_requests").update({status:"expired"}).eq("id",approvalId).eq("owner_uid",uid).eq("status","pending");if(xe)throw xe;
+    return reply({error:"This approval request has expired."},410);
+   }
+   const {data:approval,error}=await db.from("approval_requests").update({status:decision,decision_note:note,decided_at:new Date().toISOString()}).eq("id",approvalId).eq("owner_uid",uid).eq("status","pending").select("id,run_id,tool_slug,requested_scope,status,decision_note,decided_at,expires_at").maybeSingle();
+   if(error)throw error;if(!approval)return reply({error:"Approval request changed. Refresh and try again."},409);
+   const {error:ee}=await db.from("execution_events").insert({owner_uid:uid,run_id:approval.run_id,event_type:"approval_decided",message:"Permission review decision recorded. Tool execution remains disabled.",metadata:{approval_id:approval.id,decision}});
+   if(ee)throw ee;return reply({approval,executionEnabled:false});
+  }
+
   return reply({error:"Unknown data operation."},400);
  }catch(error){console.error("Spark AI data operation failed",error instanceof Error?error.message:"unknown");return reply({error:"Spark AI data operation failed."},500)}
 });

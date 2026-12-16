@@ -5,10 +5,11 @@ import { useSparkAuth } from "@/components/auth-provider";
 import AuthScreen from "@/components/auth-screen";
 import KnowledgeBase from "@/components/knowledge-base";
 import StudioBuilder from "@/components/studio-builder";
+import ToolRegistry from "@/components/tool-registry";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import {
-  Activity, ArrowUp, AudioLines, Bot, BrainCircuit, ChevronRight, CircleHelp,
+  Activity, ArrowUp, AudioLines, Bot, BrainCircuit, ChevronRight, CircleHelp, ClipboardCheck, ShieldCheck,
   Code2, FileText, FolderOpen, Globe2, History, Layers3, Menu, MessageSquare,
   MoreHorizontal, Paperclip, Plus, Send, Settings2, Sparkles, WandSparkles,
   X, Zap
@@ -20,6 +21,8 @@ const navigation = [
   { label: "AI Studio", icon: WandSparkles, section: "MAIN" },
   { label: "Knowledge Base", icon: FolderOpen, section: "WORKSPACE" },
   { label: "AI Agents", icon: Bot, section: "WORKSPACE" },
+  { label: "Tool Registry", icon: ShieldCheck, section: "WORKSPACE" },
+  { label: "Approvals", icon: ClipboardCheck, section: "WORKSPACE" },
   { label: "History", icon: History, section: "WORKSPACE" },
   { label: "Usage", icon: Activity, section: "MANAGE" },
   { label: "Settings", icon: Settings2, section: "MANAGE" }
@@ -405,6 +408,10 @@ export default function SparkWorkspace() {
           <StudioBuilder mode="studio" />
         ) : active === "AI Agents" ? (
           <StudioBuilder mode="agents" />
+        ) : active === "Tool Registry" ? (
+          <ToolRegistry mode="tools" />
+        ) : active === "Approvals" ? (
+          <ToolRegistry mode="approvals" />
         ) : active === "Knowledge Base" ? (
           <KnowledgeBase />
         ) : active === "Usage" ? (
