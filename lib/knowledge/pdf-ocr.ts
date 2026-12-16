@@ -3,6 +3,7 @@
 export type OcrPage = { page: number; text: string };
 
 const MAX_OCR_PAGES = 20;
+const MIN_OCR_CHARACTERS = 3;
 const MAX_PAGE_CHARACTERS = 12_000;
 const MAX_TOTAL_CHARACTERS = 160_000;
 
@@ -76,7 +77,7 @@ export async function extractScannedPdfText(
         if (totalCharacters > MAX_TOTAL_CHARACTERS) {
           throw new Error("The scanned text exceeds the Knowledge Base OCR size limit.");
         }
-        if (text.length >= 20) recognized.push({ page: pageNumber, text });
+        if (text.length >= MIN_OCR_CHARACTERS) recognized.push({ page: pageNumber, text });
       }
     } finally {
       await worker.terminate();
