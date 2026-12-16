@@ -36,6 +36,7 @@ export default function SparkWorkspace() {
   const [prompt, setPrompt] = useState("");
   const { user, loading: authLoading, configurationError } = useSparkAuth();
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [conversations, setConversations] = useState<Array<{id:string;title:string;last_message_at?:string}>>([]);
   const [workspaceLoading, setWorkspaceLoading] = useState(true);
   const transport = useMemo(() => new DefaultChatTransport({
     api: "/api/chat",
@@ -54,16 +55,11 @@ export default function SparkWorkspace() {
         const response = await fetch("/api/conversations", { headers: { Authorization: `Bearer ${token}` } });
         if (!response.ok) throw new Error("Could not load conversations.");
         const data = await response.json();
-        let conversation = data.conversations?.[0];
-        if (!conversation) {
-          const created = await fetch("/api/conversations", {
-            method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-            body: JSON.stringify({ title: "New conversation" }),
-          });
-          if (!created.ok) throw new Error("Could not create a conversation.");
-          conversation = (await created.json()).conversation;
-        }
+        const savedConversations = Array.isArray(data.conversations) ? data.conversations : [];
         if (!active) return;
+        setConversations(savedConversations);
+        const conversation = savedConversations[0];
+        if (!conversation) { setConversationId(null); setMessages([]); return; }
         setConversationId(conversation.id);
         const detail = await fetch(`/api/conversations/${conversation.id}`, { headers: { Authorization: `Bearer ${token}` } });
         if (detail.ok) {
@@ -93,6 +89,19 @@ export default function SparkWorkspace() {
     setPrompt("");
   };
 
+  const openConversation = async (id:string) => {
+    if (!user) return;
+    const token = await user.getIdToken();
+    const response = await fetch(`/api/conversations/${id}`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!response.ok) return;
+    const saved = await response.json();
+    setConversationId(id);
+    setMessages((saved.messages ?? []).map((item: {id:string;role:"user"|"assistant";content:string}) => ({
+      id:item.id, role:item.role, parts:[{type:"text" as const,text:item.content}],
+    })));
+    setActive("Workspace"); setMobileNav(false);
+  };
+
   const newConversation = async () => {
     if (!user) return;
     stop(); setMessages([]); setPrompt(""); setActive("Workspace"); setMobileNav(false);
@@ -101,7 +110,11 @@ export default function SparkWorkspace() {
       method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ title: "New conversation" }),
     });
-    if (response.ok) setConversationId((await response.json()).conversation.id);
+    if (response.ok) {
+      const created = (await response.json()).conversation;
+      setConversationId(created.id);
+      setConversations(current => [created, ...current]);
+    }
   };
 
   return (
