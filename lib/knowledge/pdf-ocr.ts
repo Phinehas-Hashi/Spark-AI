@@ -62,7 +62,7 @@ export async function extractScannedPdfText(
         if (!context) throw new Error("Your browser could not prepare a page for OCR.");
         canvas.width = Math.ceil(viewport.width);
         canvas.height = Math.ceil(viewport.height);
-        await page.render({ canvas, canvasContext: context, viewport }).promise;
+        await page.render({ canvasContext: context, viewport }).promise;
         const result = await worker.recognize(canvas);
         const text = result.data.text.replace(/\u0000/g, "").replace(/\r\n?/g, "\n").trim();
         canvas.width = 0;
