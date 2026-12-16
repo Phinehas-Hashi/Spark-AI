@@ -17,7 +17,7 @@ async function getExtractor(): Promise<FeatureExtractor> {
   }
   if (!extractorPromise) {
     extractorPromise = import("@huggingface/transformers").then(async ({ pipeline }) => {
-      const extractor = await pipeline("feature-extraction", EMBEDDING_MODEL);
+      const extractor = await pipeline("feature-extraction", EMBEDDING_MODEL, { dtype: "q8" });
       return extractor as unknown as FeatureExtractor;
     }).catch((error) => {
       extractorPromise = null;
