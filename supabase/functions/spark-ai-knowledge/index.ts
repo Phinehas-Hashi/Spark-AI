@@ -7,6 +7,9 @@ import mammoth from "npm:mammoth@1.9.0";
 const FIREBASE_PROJECT_ID = "spark-stack-academy-ssa";
 const BUCKET = "spark-ai-knowledge";
 const MAX_BYTES = 20 * 1024 * 1024;
+const MAX_OCR_PAGES = 20;
+const MAX_OCR_PAGE_CHARACTERS = 12_000;
+const MAX_OCR_TOTAL_CHARACTERS = 160_000;
 const ALLOWED = new Set([
   "application/pdf",
   "text/plain",
@@ -66,19 +69,52 @@ function cleanText(value: string) {
   return value.replace(/\u0000/g, "").replace(/\r\n?/g, "\n").replace(/[\t ]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
-async function extractText(bytes: Uint8Array, mime: string) {
+function parseOcrPages(value: FormDataEntryValue | null): Array<{ page: number; text: string }> {
+  if (value === null || value === "") return [];
+  if (typeof value !== "string" || value.length > 180_000) throw new Error("OCR text exceeds the upload limit.");
+  let parsed: unknown;
+  try { parsed = JSON.parse(value); } catch { throw new Error("OCR page data is invalid."); }
+  if (!Array.isArray(parsed) || parsed.length > MAX_OCR_PAGES) throw new Error("OCR supports up to 20 scanned pages per document.");
+  let total = 0;
+  return parsed.map((entry) => {
+    if (!entry || typeof entry !== "object" || !Number.isInteger(entry.page) || entry.page < 1 || typeof entry.text !== "string") {
+      throw new Error("OCR page data is invalid.");
+    }
+    const text = cleanText(entry.text);
+    if (text.length > MAX_OCR_PAGE_CHARACTERS) throw new Error("OCR text on a page exceeds the supported limit.");
+    total += text.length;
+    if (total > MAX_OCR_TOTAL_CHARACTERS) throw new Error("OCR text exceeds the document limit.");
+    return { page: entry.page as number, text };
+  });
+}
+
+async function extractText(bytes: Uint8Array, mime: string, ocrPages: Array<{ page: number; text: string }>) {
   if (mime === "application/pdf") {
     const pdf = await getDocument({ data: bytes, useSystemFonts: true, isEvalSupported: false }).promise;
-    const pages: Array<{ text: string; page: number }> = [];
-    for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
-      const page = await pdf.getPage(pageNo);
-      const content = await page.getTextContent();
-      const text = content.items.map((item: { str?: string }) => item.str ?? "").join(" ");
-      if (text.trim()) pages.push({ text: cleanText(text), page: pageNo });
+    try {
+      const pages: Array<{ text: string; page: number | null }> = [];
+      const selectablePages = new Set<number>();
+      for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
+        const page = await pdf.getPage(pageNo);
+        const content = await page.getTextContent();
+        const text = cleanText(content.items.map((item: { str?: string }) => item.str ?? "").join(" "));
+        if (text) {
+          pages.push({ text, page: pageNo });
+          if (text.length >= 20) selectablePages.add(pageNo);
+        }
+      }
+      for (const ocr of ocrPages) {
+        if (ocr.page > pdf.numPages) throw new Error("OCR page reference is outside this PDF.");
+        if (selectablePages.has(ocr.page)) continue;
+        if (ocr.text.length >= 20) pages.push({ text: ocr.text, page: ocr.page });
+      }
+      pages.sort((a, b) => (a.page ?? 0) - (b.page ?? 0));
+      return pages;
+    } finally {
+      await pdf.destroy();
     }
-    await pdf.destroy();
-    return pages;
   }
+  if (ocrPages.length) throw new Error("OCR text is only accepted for PDF files.");
   if (mime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
     const result = await mammoth.extractRawText({ arrayBuffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
     const text = cleanText(result.value ?? "");
@@ -134,6 +170,8 @@ Deno.serve(async (request: Request) => {
       const mime = file.type || "application/octet-stream";
       if (!ALLOWED.has(mime)) return reply({ error: "Supported formats: PDF, DOCX, TXT, Markdown and CSV." }, 415);
       if (file.size <= 0 || file.size > MAX_BYTES) return reply({ error: "Files must be between 1 byte and 20 MB." }, 413);
+      const ocrPages = parseOcrPages(form.get("ocrPages"));
+      if (ocrPages.length && mime !== "application/pdf") return reply({ error: "OCR text is only accepted for PDF files." }, 400);
       const bytes = new Uint8Array(await file.arrayBuffer());
       const id = crypto.randomUUID();
       const filename = safeFilename(file.name);
@@ -167,9 +205,9 @@ Deno.serve(async (request: Request) => {
 
       await client.schema("spark_ai").from("knowledge_documents").update({ status: "processing" }).eq("id", id).eq("owner_uid", uid);
       try {
-        const pages = await extractText(bytes, mime);
+        const pages = await extractText(bytes, mime, ocrPages);
         const textLength = pages.reduce((sum, page) => sum + page.text.length, 0);
-        if (!textLength) throw new Error("No readable text was found. Scanned PDFs may need OCR before they can be indexed.");
+        if (!textLength) throw new Error("No readable text was found. This PDF may be blank or its scanned pages may not have produced readable OCR text.");
         const chunks: Array<Record<string, unknown>> = [];
         for (const page of pages) {
           for (const chunk of splitChunks(page.text, page.page)) {
@@ -179,7 +217,7 @@ Deno.serve(async (request: Request) => {
               chunk_index: chunks.length,
               content: chunk.content,
               page_number: chunk.page_number,
-              source_metadata: { filename: file.name },
+              source_metadata: { filename: file.name, extraction: ocrPages.some((item) => item.page === page.page) ? "ocr" : "text" },
             });
           }
         }

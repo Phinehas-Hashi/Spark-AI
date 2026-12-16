@@ -8,7 +8,9 @@
 - Knowledge Base authorization: Next.js API verifies the Firebase ID token; the dedicated `spark-ai-knowledge` Edge Function independently verifies the Firebase JWT signature, issuer, audience, expiry and subject.
 - Data access: the Edge Function uses the Supabase server-side secret only inside the Edge Function runtime. Every document, chunk, download, deletion and search operation is scoped to the verified Firebase UID.
 - Database: private `spark_ai` schema; RLS enabled on Knowledge Base tables; direct `anon` and `authenticated` grants revoked.
-- Search: indexed English full-text search with document title, filename, passage index and PDF page number references. Semantic embeddings and OCR are not enabled in this initial implementation.
+- Search: indexed English full-text retrieval with document title, filename, passage index and PDF page number references.
+- OCR: PDF.js detects pages with little or no selectable text; Tesseract.js performs English OCR locally in the browser. Only recognized page text is sent to the authenticated Edge Function for indexing; the original PDF remains in private Storage. OCR is capped at 20 scanned pages, 12,000 characters per page and 160,000 characters total.
+- Semantic embeddings and vector retrieval are not yet enabled.
 - Existing Academy production project `jiqejvhvebuadxojpxpg`, its Edge Functions and data remain untouched.
 - No merge to main or production deployment without explicit approval.
 
@@ -37,11 +39,14 @@
 - [x] Deploy Firebase-authenticated Knowledge Base Edge Function.
 - [x] Add authenticated Next.js API routes for upload, listing, search, download, deletion and retention settings.
 - [x] Add Knowledge Base workspace interface.
+- [x] Add browser-side English OCR for scanned PDF pages with bounded page and text limits.
+- [x] Preserve original PDF files and index OCR output with PDF page references.
 - [ ] Configure preview-only Vercel environment variables for the isolated Knowledge Base project.
 - [ ] Validate CI and preview build.
-- [ ] Test TXT, Markdown, CSV, DOCX and PDF extraction, ownership isolation, download, deletion and retention.
+- [ ] Test OCR with scanned PDFs on desktop and mobile; verify searchable page references.
+- [ ] Test TXT, Markdown, CSV, DOCX and selectable-text PDF extraction, ownership isolation, download, deletion and retention.
 - [ ] Add scheduled enforcement for retention expiry.
-- [ ] Evaluate OCR and zero-cost embedding options before adding scanned PDF and semantic search support.
+- [ ] Add semantic embeddings and hybrid full-text/vector retrieval.
 
 ## Milestone 4 — AI Studio and Agents
 - [ ] Prompt and workflow builder.
@@ -61,4 +66,5 @@
 - Supabase service-role credentials remain inside Supabase Edge Function runtimes.
 - The Knowledge Base preview Supabase project is separate from the Academy production database.
 - Files are private; downloads use short-lived signed URLs after owner verification.
+- OCR is performed locally in the browser; recognized text is sent only to the authenticated Spark AI Knowledge Base service for indexing.
 - No merge to main or production deployment without explicit approval.

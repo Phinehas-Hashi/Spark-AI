@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useSparkAuth } from "@/components/auth-provider";
+import { extractScannedPdfText } from "@/lib/knowledge/pdf-ocr";
 import { Activity, BookOpen, CheckCircle2, Clock3, Download, FileText, FolderOpen, Search, Trash2, UploadCloud, XCircle } from "lucide-react";
 
 type KnowledgeDocument = {
@@ -73,6 +74,10 @@ export default function KnowledgeBase() {
     try {
       const form = new FormData();
       form.append("file", file);
+      if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+        const ocrPages = await extractScannedPdfText(file, (message) => setNotice(message));
+        if (ocrPages.length) form.append("ocrPages", JSON.stringify(ocrPages));
+      }
       const response = await fetch("/api/knowledge", {
         method: "POST",
         headers: { Authorization: `Bearer ${await token()}` },
@@ -214,7 +219,7 @@ export default function KnowledgeBase() {
         </label>
       </div>
 
-      <div className="kb-policy"><strong>Private preview storage.</strong> PDF, DOCX, TXT, Markdown and CSV · 20 MB maximum per file. Files are stored in a private bucket; retrieval is owner-scoped. Scanned PDFs without selectable text currently require OCR and will be reported as unindexable. Search currently uses English full-text matching; semantic vector search is a later enhancement.</div>
+      <div className="kb-policy"><strong>Private preview storage.</strong> PDF, DOCX, TXT, Markdown and CSV · 20 MB maximum per file. Files are stored in a private bucket; retrieval is owner-scoped. Scanned PDF pages are read with English OCR in your browser (up to 20 scanned pages per file); the original PDF remains stored privately. Search currently uses English full-text matching; semantic vector search is a later enhancement.</div>
       {error && <div className="kb-alert kb-error" role="alert">{error}</div>}
       {notice && <div className="kb-alert kb-notice" role="status">{notice}</div>}
 

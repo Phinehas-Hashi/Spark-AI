@@ -24,6 +24,7 @@ export async function callKnowledge(
     const form = new FormData();
     form.append("file", file, file.name);
     if (typeof payload?.title === "string") form.append("title", payload.title);
+    if (typeof payload?.ocrPages === "string") form.append("ocrPages", payload.ocrPages);
     body = form;
   } else if (payload) {
     headers["Content-Type"] = "application/json";
