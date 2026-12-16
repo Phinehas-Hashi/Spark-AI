@@ -83,7 +83,6 @@ export default function SparkWorkspace() {
     if (!user) { setPrivilegedCheckDone(false); return; }
     let live = true;
     const marker = sessionStorage.getItem("sparkai:privileged:" + user.uid);
-    if (marker === "verified") { setPrivilegedCheckDone(true); return; }
     async function checkPrivilegedRoute() {
       try {
         const token = await user!.getIdToken();
@@ -93,7 +92,7 @@ export default function SparkWorkspace() {
           const data = await response.json();
           const role = data.member?.role;
           if (role === "founder" || role === "admin" || role === "member") setWorkspaceRole(role);
-          if (role === "founder" || role === "admin") {
+          if ((role === "founder" || role === "admin") && marker !== "verified") {
             router.replace("/private-access");
             return;
           }
@@ -138,6 +137,16 @@ export default function SparkWorkspace() {
     return () => { active = false; };
   }, [user, setMessages]);
 
+
+  useEffect(() => {
+    if (!user) { setProfileDisplayName(""); setPersonalization(defaultPersonalization); return; }
+    try {
+      const profile = JSON.parse(localStorage.getItem("sparkai:profile:" + user.uid) || "{}");
+      setProfileDisplayName(typeof profile.displayName === "string" ? profile.displayName : "");
+      const prefs = JSON.parse(localStorage.getItem("sparkai:personalization:" + user.uid) || "{}");
+      setPersonalization({ ...defaultPersonalization, ...prefs });
+    } catch { setPersonalization(defaultPersonalization); }
+  }, [user]);
 
   useEffect(() => {
     if (!user || active !== "Usage") return;
