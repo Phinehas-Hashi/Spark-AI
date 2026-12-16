@@ -17,7 +17,7 @@ Deno.serve(async(req:Request)=>{
  const db=createClient(url,secret,opts as Parameters<typeof createClient>[2]);
  let body:Record<string,unknown>;try{const raw=await req.text();if(raw.length>12000)return reply({error:"Request too large."},413);body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return reply({error:"Invalid request."},400)}catch{return reply({error:"Invalid JSON request."},400)}
  const action=typeof body.action==="string"?body.action:"";
- const freshAuthActions=["create_invitation","revoke_invitation","set_member_status","change_member_role","remove_member","list_audit"];
+ const freshAuthActions=["create_invitation","revoke_invitation","set_member_status","change_member_role","remove_member","list_audit","set_platform_controls"];
  const authTime=typeof claims.auth_time==="number"?claims.auth_time:0;
  if(freshAuthActions.includes(action)&&(!authTime||Date.now()/1000-authTime>1800))return reply({error:"Confirm your identity again through the private access page before this privileged operation."},401);
  try{
@@ -38,9 +38,9 @@ Deno.serve(async(req:Request)=>{
   if(!active||(!founder&&!admin))return reply({error:"Workspace administration access is required."},403);
   if(action==="get_workspace"){
    const {data:members,error}=await db.from("workspace_members").select("member_uid,email,display_name,role,status,created_at,updated_at").eq("workspace_key","spark-ai").order("created_at");if(error)throw error;
-   let invitations:unknown[]=[];let platformOverview:Record<string,unknown>|null=null;
+   let invitations:unknown[]=[];let platformOverview:Record<string,unknown>|null=null;let platformControls:Record<string,unknown>|null=null;
    if(founder){
-    const inviteResult=await db.from("workspace_invitations").select("id,email,role,status,expires_at,created_at").eq("workspace_key","spark-ai").eq("status","pending").order("created_at",{ascending:false}).limit(100);if(inviteResult.error)throw inviteResult.error;invitations=inviteResult.data??[];
+    const [inviteResult,controlResult]=await Promise.all([db.from("workspace_invitations").select("id,email,role,status,expires_at,created_at").eq("workspace_key","spark-ai").eq("status","pending").order("created_at",{ascending:false}).limit(100),db.from("workspace_platform_controls").select("emergency_lockdown,chat_enabled_override,daily_request_limit,monthly_request_limit,monthly_input_token_limit,monthly_output_token_limit,updated_at").eq("workspace_key","spark-ai").maybeSingle()]);if(inviteResult.error)throw inviteResult.error;if(controlResult.error)throw controlResult.error;invitations=inviteResult.data??[];platformControls=controlResult.data??{emergency_lockdown:false,chat_enabled_override:null,daily_request_limit:null,monthly_request_limit:null,monthly_input_token_limit:null,monthly_output_token_limit:null,updated_at:null};
     const since=new Date(Date.now()-29*86400000).toISOString().slice(0,10),today=new Date().toISOString().slice(0,10),monthStart=today.slice(0,7)+"-01";
     const [usageResult,entitlementResult,settingsResult]=await Promise.all([
      db.from("usage_daily").select("owner_uid,usage_date,request_count,input_tokens,output_tokens").gte("usage_date",since).order("usage_date",{ascending:false}).limit(5000),
@@ -55,7 +55,7 @@ Deno.serve(async(req:Request)=>{
     const memberUsage=(members??[]).map(x=>({memberUid:x.member_uid,email:x.email,role:x.role,status:x.status,...sum(usage.filter(u=>u.owner_uid===x.member_uid))}));
     platformOverview={workspaceName:settingsResult.data?.workspace_name??"Spark AI Workspace",defaultModel:settingsResult.data?.default_model??null,updatedAt:settingsResult.data?.updated_at??null,today:sum(usage.filter(x=>x.usage_date===today)),month:sum(usage.filter(x=>x.usage_date>=monthStart)),last30Days:sum(usage),aiEnabledAccounts:entitlements.filter(x=>x.ai_enabled===true&&activeUids.has(x.owner_uid)).length,freeAccounts:entitlements.filter(x=>x.plan==="free"&&activeUids.has(x.owner_uid)).length,premiumAccounts:entitlements.filter(x=>x.plan==="premium"&&activeUids.has(x.owner_uid)).length,memberUsage};
    }
-   return reply({member:{email:m.email,role:m.role,status:m.status},members:members??[],invitations,platformOverview,permissions:{invite:founder,manageMembers:founder,viewAudit:founder}});
+   return reply({member:{email:m.email,role:m.role,status:m.status},members:members??[],invitations,platformOverview,platformControls,permissions:{invite:founder,manageMembers:founder,viewAudit:founder}});
   }
   if(action==="create_invitation"){
    if(!founder)return reply({error:"Only the Founder can invite workspace administrators."},403);if(!verified)return reply({error:"Verify your email before inviting a member."},403);
@@ -110,6 +110,20 @@ Deno.serve(async(req:Request)=>{
    if(!removed.data)return reply({error:"Workspace membership was not removed."},409);
    const audit=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,target_uid:target,action:"member_removed",metadata:{email:removed.data.email}});if(audit.error)throw audit.error;
    return reply({removed:true,accountDeleted:false});
+  }
+  if(action==="set_platform_controls"){
+   if(!founder)return reply({error:"Only the Founder can change platform controls."},403);
+   const lockdown=body.emergencyLockdown,chatOverride=body.chatEnabledOverride;
+   const fields=["dailyRequestLimit","monthlyRequestLimit","monthlyInputTokenLimit","monthlyOutputTokenLimit"];
+   const limits:Record<string,number|null>={};
+   for(const field of fields){const value=body[field];if(value!==null&&(!Number.isInteger(value)||Number(value)<0||Number(value)>1000000000))return reply({error:"Usage limits must be whole numbers between 0 and 1,000,000,000, or null for unlimited."},400);limits[field]=value===null?null:Number(value);}
+   if(typeof lockdown!=="boolean"||(chatOverride!==null&&typeof chatOverride!=="boolean"))return reply({error:"A valid lockdown state and chat activation override are required."},400);
+   const record={workspace_key:"spark-ai",emergency_lockdown:lockdown,chat_enabled_override:chatOverride,daily_request_limit:limits.dailyRequestLimit,monthly_request_limit:limits.monthlyRequestLimit,monthly_input_token_limit:limits.monthlyInputTokenLimit,monthly_output_token_limit:limits.monthlyOutputTokenLimit,updated_by_uid:uid,updated_at:new Date().toISOString()};
+   const {data,error}=await db.from("workspace_platform_controls").upsert(record,{onConflict:"workspace_key"}).select("emergency_lockdown,chat_enabled_override,daily_request_limit,monthly_request_limit,monthly_input_token_limit,monthly_output_token_limit,updated_at").single();
+   if(error)throw error;
+   const audit=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,action:"platform_controls_updated",metadata:{emergency_lockdown:lockdown,chat_enabled_override:chatOverride,...limits}});
+   if(audit.error)throw audit.error;
+   return reply({platformControls:data});
   }
   if(action==="list_audit"){
    if(!founder)return reply({error:"Only the Founder can view the workspace audit log."},403);const r=await db.from("workspace_audit_log").select("id,actor_uid,action,target_uid,metadata,created_at").eq("workspace_key","spark-ai").order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return reply({events:r.data??[]});
