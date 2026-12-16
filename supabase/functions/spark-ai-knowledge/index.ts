@@ -8,6 +8,7 @@ const FIREBASE_PROJECT_ID = "spark-stack-academy-ssa";
 const BUCKET = "spark-ai-knowledge";
 const MAX_BYTES = 20 * 1024 * 1024;
 const MAX_OCR_PAGES = 20;
+const MIN_OCR_CHARACTERS = 3;
 const MAX_OCR_PAGE_CHARACTERS = 12_000;
 const MAX_OCR_TOTAL_CHARACTERS = 160_000;
 const ALLOWED = new Set([
@@ -112,7 +113,7 @@ async function extractText(bytes: Uint8Array, mime: string, ocrPages: Array<{ pa
       for (const ocr of ocrPages) {
         if (ocr.page > pdf.numPages) throw new Error("OCR page reference is outside this PDF.");
         if (selectablePages.has(ocr.page)) continue;
-        if (ocr.text.length >= 20) pages.push({ text: ocr.text, page: ocr.page });
+        if (ocr.text.length >= MIN_OCR_CHARACTERS) pages.push({ text: ocr.text, page: ocr.page });
       }
       pages.sort((a, b) => (a.page ?? 0) - (b.page ?? 0));
       return pages;
