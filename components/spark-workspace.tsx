@@ -36,7 +36,10 @@ export default function SparkWorkspace() {
   const [prompt, setPrompt] = useState("");
   const { user, loading: authLoading, configurationError } = useSparkAuth();
   const [conversationId, setConversationId] = useState<string | null>(null);
-  const [conversations, setConversations] = useState<Array<{id:string;title:string;last_message_at?:string}>>([]);
+  const [conversations, setConversations] = useState<Array<{id:string;title:string;last_message_at?:string;created_at?:string;updated_at?:string}>>([]);
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
   const [workspaceLoading, setWorkspaceLoading] = useState(true);
   const transport = useMemo(() => new DefaultChatTransport({
     api: "/api/chat",
@@ -89,6 +92,34 @@ export default function SparkWorkspace() {
     setPrompt("");
   };
 
+  const refreshHistory = async () => {
+    if (!user) return;
+    setHistoryLoading(true); setHistoryError("");
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch("/api/conversations", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(typeof data.error === "string" ? data.error : "Could not refresh conversation history.");
+      setConversations(Array.isArray(data.conversations) ? data.conversations : []);
+    } catch (e) {
+      setHistoryError(e instanceof Error ? e.message : "Could not refresh conversation history.");
+    } finally { setHistoryLoading(false); }
+  };
+
+  const archiveConversation = async (id:string) => {
+    if (!user) return;
+    setHistoryError("");
+    try {
+      const token = await user.getIdToken();
+      const response = await fetch(`/api/conversations/${id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
+      if (!response.ok) throw new Error("Could not archive this conversation.");
+      setConversations(current => current.filter(item => item.id !== id));
+      if (conversationId === id) { setConversationId(null); setMessages([]); }
+    } catch (e) {
+      setHistoryError(e instanceof Error ? e.message : "Could not archive this conversation.");
+    }
+  };
+
   const openConversation = async (id:string) => {
     if (!user) return;
     const token = await user.getIdToken();
@@ -116,6 +147,8 @@ export default function SparkWorkspace() {
       setConversations(current => [created, ...current]);
     }
   };
+
+  const filteredConversations = conversations.filter(item => (item.title || "New conversation").toLowerCase().includes(historyQuery.trim().toLowerCase()));
 
   return (
     <main className="app-shell">
@@ -237,6 +270,66 @@ export default function SparkWorkspace() {
               </div>
             )}
             <div className="workspace-foot"><span><Zap size={13} /> {workspaceLoading ? "Loading workspace…" : "Private, authenticated workspace"}</span><span>SPARK AI <i>·</i> BUILD 0.3</span></div>
+          </div>
+        ) : active === "History" ? (
+          <div className="history-page">
+            <style jsx>{`
+              .history-page{width:min(100%,1050px);margin:0 auto;padding:42px 42px 30px;flex:1}
+              .history-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:25px}
+              .history-heading h1{font:700 clamp(34px,4vw,48px) Manrope,sans-serif;letter-spacing:-2px;color:#f1efe9;margin:10px 0 7px}
+              .history-heading h1 span{color:var(--gold)}
+              .history-heading p{font-size:12px;color:#9294a0;line-height:1.6;margin:0}
+              .history-refresh{display:flex;align-items:center;gap:8px;padding:10px 13px;border:1px solid #51452f;border-radius:8px;background:#d6ad6312;color:#e2c17e;font-size:10px}
+              .history-refresh:disabled{opacity:.55;cursor:wait}
+              .history-search{display:flex;align-items:center;gap:10px;padding:0 14px;height:46px;border:1px solid #33313a;border-radius:9px;background:#14151b;margin-bottom:17px;color:#8c8e9a}
+              .history-search input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#eeeae1;font:inherit;font-size:12px}
+              .history-meta{font-size:9px;letter-spacing:1.2px;color:#858794;margin:0 0 10px}
+              .history-cards{display:flex;flex-direction:column;gap:8px}
+              .history-card{display:flex;align-items:center;gap:8px;border:1px solid #292a33;border-radius:10px;background:linear-gradient(110deg,#17181e,#121319);padding:5px 8px 5px 5px}
+              .history-open{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding:10px;border:0;background:transparent;text-align:left;color:#e8e4dc}
+              .history-icon{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:9px;background:#d6ad6315;color:var(--gold)}
+              .history-copy{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1}
+              .history-copy strong{font-size:11px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+              .history-copy small{font-size:9px;color:#858794}
+              .history-open>svg{color:#777987;flex:none}
+              .history-archive{padding:8px 10px;border:1px solid #39313a;border-radius:7px;background:#20191c;color:#c99c9c;font-size:9px}
+              .history-empty{padding:35px 18px;text-align:center;border:1px dashed #38343b;border-radius:11px;color:#9294a0;font-size:11px;line-height:1.7}
+              .history-error{padding:10px 12px;margin-bottom:12px;border:1px solid #754b4b;border-radius:8px;background:#241819;color:#e7b4b4;font-size:10px}
+              @media(max-width:760px){.history-page{padding:30px 18px 22px}.history-heading{align-items:flex-start}.history-heading p{max-width:250px}.history-refresh{padding:9px}.history-archive{padding:8px}.history-copy strong{max-width:190px}}
+            `}</style>
+            <div className="history-heading">
+              <div>
+                <div className="eyebrow"><span className="eyebrow-line" /> YOUR CONVERSATION LIBRARY</div>
+                <h1>History<span>.</span></h1>
+                <p>Return to saved conversations and continue where you left off.</p>
+              </div>
+              <button className="history-refresh" onClick={() => void refreshHistory()} disabled={historyLoading}>
+                <Activity size={14} /> {historyLoading ? "Refreshing…" : "Refresh"}
+              </button>
+            </div>
+            <div className="history-search">
+              <Globe2 size={15} />
+              <input value={historyQuery} onChange={e => setHistoryQuery(e.target.value)} placeholder="Search conversations by title…" aria-label="Search conversation history" />
+            </div>
+            {historyError && <div className="history-error" role="alert">{historyError}</div>}
+            <p className="history-meta">{filteredConversations.length} SAVED {filteredConversations.length === 1 ? "CONVERSATION" : "CONVERSATIONS"}</p>
+            <div className="history-cards">
+              {filteredConversations.length === 0 ? (
+                <div className="history-empty">{conversations.length === 0 ? "No saved conversations yet. Start a new conversation to create your history." : "No conversations match that search."}</div>
+              ) : filteredConversations.map(item => (
+                <article className="history-card" key={item.id}>
+                  <button className="history-open" onClick={() => void openConversation(item.id)}>
+                    <span className="history-icon"><MessageSquare size={16} /></span>
+                    <span className="history-copy">
+                      <strong>{item.title || "New conversation"}</strong>
+                      <small>{new Date(item.last_message_at || item.updated_at || item.created_at || Date.now()).toLocaleString()}</small>
+                    </span>
+                    <ChevronRight size={16} />
+                  </button>
+                  <button className="history-archive" onClick={() => void archiveConversation(item.id)} aria-label={`Archive ${item.title || "conversation"}`}>Archive</button>
+                </article>
+              ))}
+            </div>
           </div>
         ) : (
           <div className="section-placeholder">
