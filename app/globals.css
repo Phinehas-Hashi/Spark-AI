@@ -38,7 +38,8 @@ button{color:inherit;cursor:pointer}
 .profile-copy{display:flex;flex-direction:column;gap:3px;flex:1}
 .profile-copy strong{font-size:10px;font-weight:600}
 .profile-copy small{font-size:9px;color:#7f8290}
-.profile-row>svg{color:#777987}.profile-row:hover .profile-copy strong{color:var(--gold-bright)}\n.sidebar-logout{width:100%;height:37px;border:1px solid #38303a;border-radius:8px;background:#17151c;color:#aaa4b2;display:flex;align-items:center;gap:10px;padding:0 10px;font-size:10px;margin-top:7px;transition:background .18s,border-color .18s,color .18s}.sidebar-logout:hover{border-color:#785b43;background:#241a19;color:#f0c2a9}
+.profile-row>svg{color:#777987}.profile-row:hover .profile-copy strong{color:var(--gold-bright)}
+.sidebar-logout{width:100%;height:37px;border:1px solid #38303a;border-radius:8px;background:#17151c;color:#aaa4b2;display:flex;align-items:center;gap:10px;padding:0 10px;font-size:10px;margin-top:7px;transition:background .18s,border-color .18s,color .18s}.sidebar-logout:hover{border-color:#785b43;background:#241a19;color:#f0c2a9}
 .main-panel{flex:1;min-width:0;display:flex;flex-direction:column}
 .topbar{height:68px;border-bottom:1px solid var(--line-soft);display:flex;align-items:center;justify-content:space-between;padding:0 34px;background:#0d0e13c9}
 .top-left,.top-actions,.breadcrumb{display:flex;align-items:center}
