@@ -91,20 +91,20 @@ export default function AuthScreen() {
         <button className="intro-skip" onClick={finishIntro}>Skip intro <ArrowRight size={13} /></button>
         <div className="intro-version">A NEW INTELLIGENCE WORKSPACE</div>
         <style jsx global>{`
-          .spark-intro{position:fixed;inset:0;z-index:1000;overflow:hidden;display:grid;place-items:center;background:#09090e;color:#f5efe3;isolation:isolate;animation:intro-exit 7.4s ease-in forwards}
+          .spark-intro{position:fixed;inset:0;z-index:1000;overflow:hidden;display:grid;place-items:center;background:#09090e;color:#f5efe3;isolation:isolate;animation:intro-exit 5s linear forwards}
           .spark-intro-static{animation:none}
           .intro-atmosphere{position:absolute;inset:-20%;z-index:-1;background:radial-gradient(ellipse at 50% 48%,#9c83ef13 0%,transparent 38%),radial-gradient(ellipse at 50% 58%,#d6ad6311 0%,transparent 48%);animation:atmosphere-breathe 5s ease-in-out infinite alternate}
           .intro-topline{position:absolute;top:32px;left:5vw;right:5vw;display:flex;justify-content:space-between;color:#77727f;font-size:9px;font-weight:700;letter-spacing:2.2px}
-          .intro-heartbeat{position:absolute;top:43%;left:0;width:100%;height:190px;transform:translateY(-50%);opacity:1}
+          .intro-heartbeat{position:absolute;top:43%;left:0;width:100%;height:190px;transform:translateY(-50%);opacity:1;animation:heartbeat-clear .42s ease-out 2.78s forwards}
           .intro-heartbeat svg{width:100%;height:100%;overflow:visible}
           .heartbeat-base,.heartbeat-trace{fill:none;stroke-linecap:round;stroke-linejoin:round}
           .heartbeat-base{stroke:#8e713e;stroke-width:1.2;opacity:.16}
-          .heartbeat-trace{stroke:url(#heartbeat-gold);stroke-width:2.1;filter:url(#heartbeat-glow);stroke-dasharray:3000;stroke-dashoffset:3000;animation:heartbeat-draw 4.15s cubic-bezier(.48,.02,.82,.62) forwards}
+          .heartbeat-trace{stroke:url(#heartbeat-gold);stroke-width:2.1;filter:url(#heartbeat-glow);stroke-dasharray:3000;stroke-dashoffset:3000;animation:heartbeat-draw 2.85s cubic-bezier(.48,.02,.82,.62) forwards}
           .energy-spark{position:absolute;top:50%;width:4px;height:4px;border-radius:50%;background:#fff0c5;box-shadow:0 0 9px 3px #e7bd72aa,0 0 22px 7px #a78bfa55;opacity:0}
-          .spark-one{animation:spark-run 2.5s linear 1.1s 1 forwards}.spark-two{animation:spark-run 1.8s linear 2.3s 1 forwards}.spark-three{animation:spark-run 1.1s linear 3.1s 1 forwards}
-          .intro-straight-line{position:absolute;top:43%;left:8%;right:8%;height:1px;transform:translateY(-50%) scaleX(0);transform-origin:center;background:linear-gradient(90deg,transparent,#d6ad6366 15%,#fff1d0 50%,#d6ad6366 85%,transparent);box-shadow:0 0 12px #e7bd7266;animation:line-stabilize .9s cubic-bezier(.2,.8,.2,1) 4.05s forwards}
-          .intro-straight-line span{position:absolute;inset:-10px 0;background:linear-gradient(90deg,transparent,transparent 43%,#fff7df 50%,transparent 57%,transparent);filter:blur(7px);opacity:0;animation:light-sweep 1.15s ease-out 4.55s forwards}
-          .intro-identity{position:absolute;top:43%;left:0;right:0;display:flex;align-items:center;flex-direction:column;transform:translateY(56px);opacity:0;animation:identity-reveal 1.2s cubic-bezier(.2,.75,.2,1) 5.05s forwards}
+          .spark-one{animation:spark-run 1.65s linear .7s 1 forwards}.spark-two{animation:spark-run 1.1s linear 1.45s 1 forwards}.spark-three{animation:spark-run .72s linear 2.05s 1 forwards}
+          .intro-straight-line{position:absolute;top:43%;left:8%;right:8%;height:1px;transform:translateY(-50%) scaleX(0);transform-origin:center;background:linear-gradient(90deg,transparent,#d6ad6366 15%,#fff1d0 50%,#d6ad6366 85%,transparent);box-shadow:0 0 12px #e7bd7266;animation:line-stabilize .42s cubic-bezier(.2,.8,.2,1) 2.72s forwards, line-clear .28s ease-out 3.82s forwards}
+          .intro-straight-line span{position:absolute;inset:-10px 0;background:linear-gradient(90deg,transparent,transparent 43%,#fff7df 50%,transparent 57%,transparent);filter:blur(7px);opacity:0;animation:light-sweep .72s ease-out 3.28s forwards}
+          .intro-identity{position:absolute;top:43%;left:0;right:0;display:flex;align-items:center;flex-direction:column;transform:translateY(56px);opacity:0;animation:identity-reveal .78s cubic-bezier(.2,.75,.2,1) 4.12s forwards}
           .intro-logo{width:94px;height:94px;display:grid;place-items:center;border:1px solid #d6ad6340;border-radius:29px;background:linear-gradient(145deg,#211d2a,#121117);box-shadow:0 0 55px #d6ad6320,0 0 90px #9c83ef12,inset 0 0 24px #fff1d00a}
           .intro-wordmark{margin-top:18px;font:800 clamp(34px,5vw,52px)/1 Manrope,Arial,sans-serif;letter-spacing:8px;color:#f5f0e7;text-shadow:0 0 25px #e7bd7220}
           .intro-wordmark span{color:#e7bd72}
@@ -112,12 +112,12 @@ export default function AuthScreen() {
           .intro-tagline{margin-top:11px;color:#827d8d;font-size:8px;letter-spacing:2.6px}
           .intro-skip{position:absolute;right:5vw;bottom:34px;display:flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid #ffffff20;border-radius:20px;background:#ffffff08;color:#aaa4b2;font-size:10px}
           .intro-version{position:absolute;left:5vw;bottom:39px;color:#5d5966;font-size:8px;letter-spacing:2px}
-          @keyframes heartbeat-draw{0%{stroke-dashoffset:3000;opacity:.35}38%{stroke-dashoffset:2300;opacity:.75}67%{stroke-dashoffset:1050;opacity:1}100%{stroke-dashoffset:0;opacity:1}}
+          @keyframes heartbeat-draw{0%{stroke-dashoffset:3000;opacity:.25}30%{stroke-dashoffset:2450;opacity:.65}62%{stroke-dashoffset:1150;opacity:1}100%{stroke-dashoffset:0;opacity:1}}\n          @keyframes heartbeat-clear{to{opacity:0;visibility:hidden}}
           @keyframes spark-run{0%{left:0;opacity:0;transform:scale(.5)}8%{opacity:1;transform:scale(1.2)}90%{opacity:.8}100%{left:100%;opacity:0;transform:scale(.2)}}
-          @keyframes line-stabilize{0%{transform:translateY(-50%) scaleX(0)}100%{transform:translateY(-50%) scaleX(1)}}
+          @keyframes line-stabilize{0%{transform:translateY(-50%) scaleX(0)}100%{transform:translateY(-50%) scaleX(1)}}\n          @keyframes line-clear{to{opacity:0;transform:translateY(-50%) scaleX(.94)}}
           @keyframes light-sweep{0%{opacity:0;transform:translateX(-55%)}20%{opacity:1}100%{opacity:0;transform:translateX(55%)}}
           @keyframes identity-reveal{0%{opacity:0;transform:translateY(56px) scale(.97);filter:blur(9px)}100%{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
-          @keyframes intro-exit{0%,87%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden;pointer-events:none}}
+          @keyframes intro-exit{0%,94%{opacity:1;visibility:visible}100%{opacity:0;visibility:hidden;pointer-events:none}}
           @keyframes atmosphere-breathe{from{transform:scale(.96);opacity:.65}to{transform:scale(1.05);opacity:1}}
           @media(max-width:600px){.intro-topline{top:22px;font-size:7px;letter-spacing:1.3px}.intro-heartbeat{height:130px;top:42%}.intro-identity{top:42%}.intro-logo{width:78px;height:78px;border-radius:24px}.intro-powered{font-size:8px;letter-spacing:1.8px;padding:0 20px}.intro-tagline{font-size:7px;letter-spacing:1.4px}.intro-version{font-size:7px;left:20px}.intro-skip{right:20px;bottom:24px}}
           @media(prefers-reduced-motion:reduce){.spark-intro:not(.spark-intro-static){animation-duration:.01ms}.heartbeat-trace,.energy-spark,.intro-straight-line,.intro-straight-line span,.intro-identity{animation-duration:.01ms!important;animation-delay:0s!important}.intro-identity{opacity:1;transform:none}}
