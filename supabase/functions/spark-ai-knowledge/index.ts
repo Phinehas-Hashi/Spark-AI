@@ -143,7 +143,7 @@ Deno.serve(async (request: Request) => {
         ? titleInput.trim().slice(0, 180)
         : file.name.replace(/\.[^.]+$/, "").slice(0, 180) || "Untitled document";
 
-      const { data: document, error: insertError } = await client.from("knowledge_documents").insert({
+      const { data: document, error: insertError } = await client.schema("spark_ai").from("knowledge_documents").insert({
         id,
         owner_uid: uid,
         title,
@@ -161,11 +161,11 @@ Deno.serve(async (request: Request) => {
         upsert: false,
       });
       if (uploadError) {
-        await client.from("knowledge_documents").delete().eq("id", id).eq("owner_uid", uid);
+        await client.schema("spark_ai").from("knowledge_documents").delete().eq("id", id).eq("owner_uid", uid);
         throw uploadError;
       }
 
-      await client.from("knowledge_documents").update({ status: "processing" }).eq("id", id).eq("owner_uid", uid);
+      await client.schema("spark_ai").from("knowledge_documents").update({ status: "processing" }).eq("id", id).eq("owner_uid", uid);
       try {
         const pages = await extractText(bytes, mime);
         const textLength = pages.reduce((sum, page) => sum + page.text.length, 0);
@@ -184,10 +184,10 @@ Deno.serve(async (request: Request) => {
           }
         }
         for (let offset = 0; offset < chunks.length; offset += 100) {
-          const { error } = await client.from("knowledge_chunks").insert(chunks.slice(offset, offset + 100));
+          const { error } = await client.schema("spark_ai").from("knowledge_chunks").insert(chunks.slice(offset, offset + 100));
           if (error) throw error;
         }
-        const { data: ready, error: readyError } = await client.from("knowledge_documents").update({
+        const { data: ready, error: readyError } = await client.schema("spark_ai").from("knowledge_documents").update({
           status: "ready",
           extracted_characters: textLength,
           chunk_count: chunks.length,
@@ -199,8 +199,8 @@ Deno.serve(async (request: Request) => {
         return reply({ document: ready }, 201);
       } catch (error) {
         const message = error instanceof Error ? error.message : "Document extraction failed.";
-        await client.from("knowledge_chunks").delete().eq("document_id", id).eq("owner_uid", uid);
-        await client.from("knowledge_documents").update({
+        await client.schema("spark_ai").from("knowledge_chunks").delete().eq("document_id", id).eq("owner_uid", uid);
+        await client.schema("spark_ai").from("knowledge_documents").update({
           status: "failed",
           error_code: "extraction_failed",
           error_message: message.slice(0, 500),
@@ -223,7 +223,7 @@ Deno.serve(async (request: Request) => {
     }
 
     if (action === "list") {
-      const { data, error } = await client.from("knowledge_documents")
+      const { data, error } = await client.schema("spark_ai").from("knowledge_documents")
         .select("id,title,original_filename,mime_type,file_size_bytes,status,chunk_count,extracted_characters,created_at,processed_at,retention_expires_at,error_message")
         .eq("owner_uid", uid).order("created_at", { ascending: false }).limit(100);
       if (error) throw error;
@@ -234,7 +234,7 @@ Deno.serve(async (request: Request) => {
       const query = typeof body.query === "string" ? body.query.trim().slice(0, 500) : "";
       if (query.length < 2) return reply({ error: "Enter at least two characters to search." }, 400);
       const limit = Number.isInteger(body.limit) ? Number(body.limit) : 8;
-      const { data, error } = await client.rpc("search_knowledge_chunks", {
+      const { data, error } = await client.schema("spark_ai").rpc("search_knowledge_chunks", {
         p_owner_uid: uid,
         p_query: query,
         p_limit: Math.max(1, Math.min(20, limit)),
@@ -247,13 +247,13 @@ Deno.serve(async (request: Request) => {
     if (!/^[0-9a-f-]{36}$/i.test(documentId)) return reply({ error: "Invalid document reference." }, 400);
 
     if (action === "delete") {
-      const { data: doc, error: findError } = await client.from("knowledge_documents")
+      const { data: doc, error: findError } = await client.schema("spark_ai").from("knowledge_documents")
         .select("id,storage_bucket,storage_path").eq("id", documentId).eq("owner_uid", uid).maybeSingle();
       if (findError) throw findError;
       if (!doc) return reply({ error: "Document not found." }, 404);
       const { error: storageError } = await client.storage.from(doc.storage_bucket).remove([doc.storage_path]);
       if (storageError) throw storageError;
-      const { error: deleteError } = await client.from("knowledge_documents").delete().eq("id", documentId).eq("owner_uid", uid);
+      const { error: deleteError } = await client.schema("spark_ai").from("knowledge_documents").delete().eq("id", documentId).eq("owner_uid", uid);
       if (deleteError) throw deleteError;
       return reply({ deleted: true });
     }
@@ -268,7 +268,7 @@ Deno.serve(async (request: Request) => {
         if (parsed.getTime() < now || parsed.getTime() > now + 730 * 86400000) return reply({ error: "Retention must be within the next 24 months." }, 400);
         expiresAt = parsed.toISOString();
       }
-      const { data, error } = await client.from("knowledge_documents").update({ retention_expires_at: expiresAt })
+      const { data, error } = await client.schema("spark_ai").from("knowledge_documents").update({ retention_expires_at: expiresAt })
         .eq("id", documentId).eq("owner_uid", uid)
         .select("id,retention_expires_at").maybeSingle();
       if (error) throw error;
@@ -277,7 +277,7 @@ Deno.serve(async (request: Request) => {
     }
 
     if (action === "download") {
-      const { data: doc, error } = await client.from("knowledge_documents")
+      const { data: doc, error } = await client.schema("spark_ai").from("knowledge_documents")
         .select("storage_bucket,storage_path,original_filename").eq("id", documentId).eq("owner_uid", uid).maybeSingle();
       if (error) throw error;
       if (!doc) return reply({ error: "Document not found." }, 404);
