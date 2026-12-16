@@ -7,6 +7,7 @@ import KnowledgeBase from "@/components/knowledge-base";
 import StudioBuilder from "@/components/studio-builder";
 import ToolRegistry from "@/components/tool-registry";
 import ExecutionCenter from "@/components/execution-center";
+import SecurityLab from "@/components/security-lab";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import {
@@ -26,6 +27,7 @@ const navigation = [
   { label: "Approvals", icon: ClipboardCheck, section: "WORKSPACE" },
   { label: "Execution History", icon: Activity, section: "WORKSPACE" },
   { label: "Evaluations", icon: CheckCircle2, section: "WORKSPACE" },
+  { label: "Sandbox & Security", icon: ShieldCheck, section: "WORKSPACE" },
   { label: "History", icon: History, section: "WORKSPACE" },
   { label: "Usage", icon: Activity, section: "MANAGE" },
   { label: "Settings", icon: Settings2, section: "MANAGE" }
@@ -419,6 +421,8 @@ export default function SparkWorkspace() {
           <ExecutionCenter mode="history" />
         ) : active === "Evaluations" ? (
           <ExecutionCenter mode="evaluations" />
+        ) : active === "Sandbox & Security" ? (
+          <SecurityLab />
         ) : active === "Knowledge Base" ? (
           <KnowledgeBase />
         ) : active === "Usage" ? (
