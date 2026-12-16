@@ -118,11 +118,8 @@ Deno.serve(async(req:Request)=>{
    const limits:Record<string,number|null>={};
    for(const field of fields){const value=body[field];if(value!==null&&(!Number.isInteger(value)||Number(value)<0||Number(value)>1000000000))return reply({error:"Usage limits must be whole numbers between 0 and 1,000,000,000, or null for unlimited."},400);limits[field]=value===null?null:Number(value);}
    if(typeof lockdown!=="boolean"||(chatOverride!==null&&typeof chatOverride!=="boolean"))return reply({error:"A valid lockdown state and chat activation override are required."},400);
-   const record={workspace_key:"spark-ai",emergency_lockdown:lockdown,chat_enabled_override:chatOverride,daily_request_limit:limits.dailyRequestLimit,monthly_request_limit:limits.monthlyRequestLimit,monthly_input_token_limit:limits.monthlyInputTokenLimit,monthly_output_token_limit:limits.monthlyOutputTokenLimit,updated_by_uid:uid,updated_at:new Date().toISOString()};
-   const {data,error}=await db.from("workspace_platform_controls").upsert(record,{onConflict:"workspace_key"}).select("emergency_lockdown,chat_enabled_override,daily_request_limit,monthly_request_limit,monthly_input_token_limit,monthly_output_token_limit,updated_at").single();
+   const {data,error}=await db.rpc("set_workspace_platform_controls",{p_actor_uid:uid,p_emergency_lockdown:lockdown,p_chat_enabled_override:chatOverride,p_daily_request_limit:limits.dailyRequestLimit,p_monthly_request_limit:limits.monthlyRequestLimit,p_monthly_input_token_limit:limits.monthlyInputTokenLimit,p_monthly_output_token_limit:limits.monthlyOutputTokenLimit});
    if(error)throw error;
-   const audit=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,action:"platform_controls_updated",metadata:{emergency_lockdown:lockdown,chat_enabled_override:chatOverride,...limits}});
-   if(audit.error)throw audit.error;
    return reply({platformControls:data});
   }
   if(action==="list_audit"){
