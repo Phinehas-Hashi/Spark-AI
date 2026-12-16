@@ -40,11 +40,14 @@
 - [ ] Keep paid models and paid fallback disabled unless separately approved.
 
 ## Milestone 5 — AI Studio and Agents
-- [ ] Prompt and workflow builder.
-- [ ] Typed tools with explicit permission scopes.
-- [ ] Human approval for consequential actions.
-- [ ] Execution history, cancellation and evaluations.
+- [x] Create isolated server-only data schema for workflows, agents, tools, runs, approvals, execution events and evaluations.
+- [ ] Prompt and workflow builder UI with draft/version management.
+- [ ] Typed tools with explicit permission scopes and default-deny registration.
+- [ ] Human approval for consequential actions before execution.
+- [ ] Execution history, cancellation and event timeline.
+- [ ] Evaluation case builder and repeatable evaluation runs.
 - [ ] Safe sandboxing and tool-level authorization tests.
+- [ ] Implement authenticated owner-scoped server APIs and preview verification.
 
 ## Milestone 6 — Administration and release
 - [ ] Provider configuration and secret status.
@@ -59,3 +62,5 @@
 - Free-model-only policy: no paid API calls or silent paid fallback.
 - Files are private; downloads use short-lived signed URLs after owner verification.
 - OCR is performed locally in the browser; recognized text is sent only to the authenticated Spark AI Knowledge Base service for indexing.
+- Agent tools are disabled by default; any consequential connector or external action must be explicitly scoped and approved.
+- No arbitrary generated code execution is permitted in the application runtime.
