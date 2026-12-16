@@ -401,7 +401,11 @@ export default function SparkWorkspace() {
             })}</div> : !modelHubLoading && !modelHubError ? <div className="hub-empty">No models are selectable until live pricing verification succeeds. Refresh to retry.</div> : null}
             <p className="hub-foot">Model descriptions are concise directory labels, not independent benchmark claims. Model access is still subject to account quotas and the workspace owner’s activation settings.</p>
           </div>
-        ) : active === "AI Studio" ? (\n          <StudioBuilder mode="studio" />\n        ) : active === "AI Agents" ? (\n          <StudioBuilder mode="agents" />\n        ) : active === "Knowledge Base" ? (
+        ) : active === "AI Studio" ? (
+          <StudioBuilder mode="studio" />
+        ) : active === "AI Agents" ? (
+          <StudioBuilder mode="agents" />
+        ) : active === "Knowledge Base" ? (
           <KnowledgeBase />
         ) : active === "Usage" ? (
           <div className="usage-page">
