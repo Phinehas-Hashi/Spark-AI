@@ -26,6 +26,24 @@ Deno.serve(async(request:Request)=>{
  const db=createClient(url,secret,clientOptions as Parameters<typeof createClient>[2]);
  const action=typeof body.action==="string"?body.action:"";
  try{
+  if(action==="get_settings"){
+   const {data,error}=await db.from("workspace_settings").select("workspace_name,theme,default_model,notifications,updated_at").eq("owner_uid",uid).maybeSingle();
+   if(error)throw error;
+   return reply({settings:data??{workspace_name:"Spark AI Workspace",theme:"dark",default_model:"nvidia/nemotron-3.5-lightning-free",notifications:{securityAlerts:true,usageAlerts:true,productUpdates:false},updated_at:null}});
+  }
+  if(action==="save_settings"){
+   const workspaceName=typeof body.workspaceName==="string"?body.workspaceName.trim():"";
+   const defaultModel=typeof body.defaultModel==="string"?body.defaultModel:"";
+   const allowedModels=["nvidia/nemotron-3.5-lightning-free","recursive/flint-v1.1","reflection/beam-contributor","stealth/glyph-cluster","subquadratic/subq-savant-1.4"];
+   if(!workspaceName||workspaceName.length>80)return reply({error:"Workspace name must contain 1–80 characters."},400);
+   if(!allowedModels.includes(defaultModel))return reply({error:"Select a supported free model."},400);
+   const incoming=body.notifications&&typeof body.notifications==="object"&&!Array.isArray(body.notifications)?body.notifications as Record<string,unknown>:{};
+   const notifications={securityAlerts:incoming.securityAlerts!==false,usageAlerts:incoming.usageAlerts!==false,productUpdates:incoming.productUpdates===true};
+   const record={owner_uid:uid,workspace_name:workspaceName,theme:"dark",default_model:defaultModel,notifications,updated_at:new Date().toISOString()};
+   const {data,error}=await db.from("workspace_settings").upsert(record,{onConflict:"owner_uid"}).select("workspace_name,theme,default_model,notifications,updated_at").single();
+   if(error)throw error;
+   return reply({settings:data});
+  }
   if(action==="get_usage"){
    const today=new Date().toISOString().slice(0,10),monthStart=today.slice(0,7)+"-01",start=new Date(Date.now()-29*86400000).toISOString().slice(0,10);
    const [{data,error},{data:entitlement,error:entitlementError}]=await Promise.all([

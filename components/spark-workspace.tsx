@@ -8,6 +8,7 @@ import StudioBuilder from "@/components/studio-builder";
 import ToolRegistry from "@/components/tool-registry";
 import ExecutionCenter from "@/components/execution-center";
 import SecurityLab from "@/components/security-lab";
+import SettingsCenter from "@/components/settings-center";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import {
@@ -456,6 +457,8 @@ export default function SparkWorkspace() {
             </div>
             <div className="usage-note">{usageLoading ? "Loading usage records…" : "Usage reporting reads private daily records. Daily and monthly limits are enforced before provider calls. Model availability and zero pricing can change; paid-model fallback is blocked."}</div>
           </div>
+        ) : active === "Settings" ? (
+          <SettingsCenter onDefaultModelChange={setSelectedModel} />
         ) : active === "History" ? (
           <div className="history-page">
             <style jsx>{`
