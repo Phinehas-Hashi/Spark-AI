@@ -115,7 +115,7 @@ Deno.serve(async(request:Request)=>{
    const {data:history,error:he}=await db.from("messages").select("role,content").eq("conversation_id",id).eq("owner_uid",uid).order("created_at",{ascending:false}).limit(20);
    if(he)throw he;
    const historyRows=(history??[]).reverse(),estimated=Math.ceil((message.length+historyRows.reduce((n,r)=>n+r.content.length,0)+260)/4);
-   const {data:reservation,error:re}=await db.rpc("reserve_chat_quota",{p_owner_uid:uid,p_estimated_input_tokens:estimated,p_environment_enabled:Deno.env.get("SPARK_AI_CHAT_ENABLED")==="true"});
+   const {data:reservation,error:re}=await db.rpc("reserve_chat_quota",{p_owner_uid:uid,p_estimated_input_tokens:estimated,p_environment_enabled:body.environmentEnabled===true});
    if(re)throw re;
    if(!reservation?.allowed){
     const status=["daily_limit","monthly_limit","workspace_daily_limit","workspace_monthly_limit","workspace_input_token_limit","workspace_output_token_limit"].includes(reservation?.reason)?429:reservation?.reason==="access_suspended"?403:reservation?.reason==="input_limit"?413:reservation?.reason==="platform_lockdown"||reservation?.reason==="chat_disabled"?503:400;
