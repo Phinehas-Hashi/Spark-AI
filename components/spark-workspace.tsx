@@ -14,6 +14,7 @@ import SettingsCenter, { defaultPersonalization } from "@/components/settings-ce
 import AdminCenter from "@/components/admin-center";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
+import type { LucideIcon } from "lucide-react";
 import {
   Activity, ArrowUp, AudioLines, Bot, BrainCircuit, ChevronRight, CircleHelp, ClipboardCheck, ShieldCheck,
   Code2, CheckCircle2, FileText, FolderOpen, Globe2, History, Layers3, Menu, MessageSquare,
@@ -21,7 +22,7 @@ import {
   X, Zap
 } from "lucide-react";
 
-const navigation = [
+const navigation: Array<{label:string;icon:LucideIcon;section:string;privileged?:boolean}> = [
   { label: "Workspace", icon: MessageSquare, section: "MAIN" },
   { label: "Model Hub", icon: Layers3, section: "MAIN" },
   { label: "AI Studio", icon: WandSparkles, section: "MAIN" },
@@ -247,7 +248,7 @@ export default function SparkWorkspace() {
   const filteredConversations = conversations.filter(item => (item.title || "New conversation").toLowerCase().includes(historyQuery.trim().toLowerCase()));
 
   return (
-    <main className="app-shell">
+    <main className="app-shell" data-density={personalization.density}>
       {mobileNav && <button aria-label="Close navigation" className="mobile-scrim" onClick={() => setMobileNav(false)} />}
       <aside className={`sidebar ${mobileNav ? "sidebar-open" : ""}`}>
         <div className="brand-row">
