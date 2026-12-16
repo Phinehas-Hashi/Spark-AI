@@ -58,7 +58,7 @@ as $$
     select
       c.id as chunk_id,
       row_number() over (
-        order by c.embedding <=> p_embedding,
+        order by c.embedding OPERATOR(extensions.<=>) p_embedding,
         c.chunk_index asc
       ) as position
     from spark_ai.knowledge_chunks c
@@ -68,7 +68,7 @@ as $$
      and d.status = 'ready'
     where c.owner_uid = p_owner_uid
       and c.embedding is not null
-    order by c.embedding <=> p_embedding
+    order by c.embedding OPERATOR(extensions.<=>) p_embedding
     limit greatest(1, least(coalesce(p_limit, 8), 20))
   ),
   fused as (
