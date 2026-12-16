@@ -15,8 +15,15 @@ Deno.serve(async(request:Request)=>{
  if(request.method!=="POST")return reply({error:"Method not allowed."},405);
  const uid=await getUid(request);if(!uid)return reply({error:"Your session has expired. Sign in again."},401);
  let body:Record<string,unknown>;try{const raw=await request.text();if(raw.length>20000)return reply({error:"Request is too large."},413);body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return reply({error:"Invalid request."},400)}catch{return reply({error:"Invalid JSON request."},400)}
- const url=Deno.env.get("SUPABASE_URL"),secret=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");if(!url||!secret)return reply({error:"Spark AI data service is not configured."},503);
- const db=createClient(url,secret,{db:{schema:"spark_ai"},auth:{autoRefreshToken:false,persistSession:false}});
+ const url=Deno.env.get("SUPABASE_URL");
+ let secret:string|null=null;
+ try{const keys=JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS")??"{}");secret=typeof keys.default==="string"?keys.default:null}catch{}
+ secret=secret??Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??null;
+ if(!url||!secret)return reply({error:"Spark AI data service is not configured."},503);
+ const clientOptions:Record<string,unknown>={db:{schema:"spark_ai"},auth:{autoRefreshToken:false,persistSession:false}};
+ // New sb_secret keys are sent only in the apikey header, never as a Bearer JWT.
+ if(secret.startsWith("sb_secret_"))clientOptions.global={headers:{Authorization:""}};
+ const db=createClient(url,secret,clientOptions as Parameters<typeof createClient>[2]);
  const action=typeof body.action==="string"?body.action:"";
  try{
   if(action==="list_conversations"){const {data,error}=await db.from("conversations").select("id,title,status,created_at,updated_at,last_message_at").eq("owner_uid",uid).eq("status","active").order("last_message_at",{ascending:false}).limit(50);if(error)throw error;return reply({conversations:data??[]})}
