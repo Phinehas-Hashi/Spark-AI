@@ -17,7 +17,7 @@ Deno.serve(async(req:Request)=>{
  const db=createClient(url,secret,opts as Parameters<typeof createClient>[2]);
  let body:Record<string,unknown>;try{const raw=await req.text();if(raw.length>12000)return reply({error:"Request too large."},413);body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return reply({error:"Invalid request."},400)}catch{return reply({error:"Invalid JSON request."},400)}
  const action=typeof body.action==="string"?body.action:"";
- const freshAuthActions=["create_invitation","revoke_invitation","set_member_status","change_member_role","remove_member","list_audit","set_platform_controls"];
+ const freshAuthActions=["create_invitation","revoke_invitation","set_member_status","change_member_role","remove_member","list_audit","set_platform_controls","request_ownership_transfer","respond_ownership_transfer"];
  const authTime=typeof claims.auth_time==="number"?claims.auth_time:0;
  if(freshAuthActions.includes(action)&&(!authTime||Date.now()/1000-authTime>1800))return reply({error:"Confirm your identity again through the private access page before this privileged operation."},401);
  try{
@@ -38,9 +38,9 @@ Deno.serve(async(req:Request)=>{
   if(!active||(!founder&&!admin))return reply({error:"Workspace administration access is required."},403);
   if(action==="get_workspace"){
    const {data:members,error}=await db.from("workspace_members").select("member_uid,email,display_name,role,status,created_at,updated_at").eq("workspace_key","spark-ai").order("created_at");if(error)throw error;
-   let invitations:unknown[]=[];let platformOverview:Record<string,unknown>|null=null;let platformControls:Record<string,unknown>|null=null;
+   let invitations:unknown[]=[];let platformOverview:Record<string,unknown>|null=null;let platformControls:Record<string,unknown>|null=null;let ownershipRequests:unknown[]=[];
    if(founder){
-    const [inviteResult,controlResult]=await Promise.all([db.from("workspace_invitations").select("id,email,role,status,expires_at,created_at").eq("workspace_key","spark-ai").eq("status","pending").order("created_at",{ascending:false}).limit(100),db.from("workspace_platform_controls").select("emergency_lockdown,chat_enabled_override,daily_request_limit,monthly_request_limit,monthly_input_token_limit,monthly_output_token_limit,updated_at").eq("workspace_key","spark-ai").maybeSingle()]);if(inviteResult.error)throw inviteResult.error;if(controlResult.error)throw controlResult.error;invitations=inviteResult.data??[];platformControls=controlResult.data??{emergency_lockdown:false,chat_enabled_override:null,daily_request_limit:null,monthly_request_limit:null,monthly_input_token_limit:null,monthly_output_token_limit:null,updated_at:null};
+    const [inviteResult,controlResult,ownershipResult]=await Promise.all([db.from("workspace_invitations").select("id,email,role,status,expires_at,created_at").eq("workspace_key","spark-ai").eq("status","pending").order("created_at",{ascending:false}).limit(100),db.from("workspace_platform_controls").select("emergency_lockdown,chat_enabled_override,daily_request_limit,monthly_request_limit,monthly_input_token_limit,monthly_output_token_limit,updated_at").eq("workspace_key","spark-ai").maybeSingle(),db.from("ownership_transfer_requests").select("id,current_owner_uid,proposed_owner_uid,proposed_owner_email,reason,status,expires_at,created_at,accepted_at,completed_at").eq("workspace_key","spark-ai").in("status",["pending","completed","declined","expired"]).order("created_at",{ascending:false}).limit(20)]);if(inviteResult.error)throw inviteResult.error;if(controlResult.error)throw controlResult.error;if(ownershipResult.error)throw ownershipResult.error;invitations=inviteResult.data??[];ownershipRequests=ownershipResult.data??[];platformControls=controlResult.data??{emergency_lockdown:false,chat_enabled_override:null,daily_request_limit:null,monthly_request_limit:null,monthly_input_token_limit:null,monthly_output_token_limit:null,updated_at:null};
     const since=new Date(Date.now()-29*86400000).toISOString().slice(0,10),today=new Date().toISOString().slice(0,10),monthStart=today.slice(0,7)+"-01";
     const [usageResult,entitlementResult,settingsResult]=await Promise.all([
      db.from("usage_daily").select("owner_uid,usage_date,request_count,input_tokens,output_tokens").gte("usage_date",since).order("usage_date",{ascending:false}).limit(5000),
@@ -55,7 +55,7 @@ Deno.serve(async(req:Request)=>{
     const memberUsage=(members??[]).map(x=>({memberUid:x.member_uid,email:x.email,role:x.role,status:x.status,...sum(usage.filter(u=>u.owner_uid===x.member_uid))}));
     platformOverview={workspaceName:settingsResult.data?.workspace_name??"Spark AI Workspace",defaultModel:settingsResult.data?.default_model??null,updatedAt:settingsResult.data?.updated_at??null,today:sum(usage.filter(x=>x.usage_date===today)),month:sum(usage.filter(x=>x.usage_date>=monthStart)),last30Days:sum(usage),aiEnabledAccounts:entitlements.filter(x=>x.ai_enabled===true&&activeUids.has(x.owner_uid)).length,freeAccounts:entitlements.filter(x=>x.plan==="free"&&activeUids.has(x.owner_uid)).length,premiumAccounts:entitlements.filter(x=>x.plan==="premium"&&activeUids.has(x.owner_uid)).length,memberUsage};
    }
-   return reply({member:{email:m.email,role:m.role,status:m.status},members:members??[],invitations,platformOverview,platformControls,permissions:{invite:founder,manageMembers:founder,viewAudit:founder}});
+   return reply({member:{email:m.email,role:m.role,status:m.status},members:members??[],invitations,platformOverview,platformControls,ownershipRequests,permissions:{invite:founder,manageMembers:founder,viewAudit:founder}});
   }
   if(action==="create_invitation"){
    if(!founder)return reply({error:"Only the Founder can invite workspace administrators."},403);if(!verified)return reply({error:"Verify your email before inviting a member."},403);
@@ -110,6 +110,23 @@ Deno.serve(async(req:Request)=>{
    if(!removed.data)return reply({error:"Workspace membership was not removed."},409);
    const audit=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,target_uid:target,action:"member_removed",metadata:{email:removed.data.email}});if(audit.error)throw audit.error;
    return reply({removed:true,accountDeleted:false});
+  }
+  if(action==="request_ownership_transfer"){
+   if(!founder)return reply({error:"Only the active Founder can request ownership transfer."},403);
+   if(!verified)return reply({error:"Verify your email before requesting ownership transfer."},403);
+   const target=typeof body.proposedOwnerEmail==="string"?body.proposedOwnerEmail.trim().toLowerCase():"";
+   const reason=typeof body.reason==="string"?body.reason.trim().slice(0,1000):"";
+   const {data,error}=await db.rpc("request_ownership_transfer",{p_actor_uid:uid,p_proposed_owner_email:target,p_reason:reason});
+   if(error)throw error;
+   return reply({ownershipRequest:data},201);
+  }
+  if(action==="respond_ownership_transfer"){
+   if(!active||!verified)return reply({error:"An active member with a verified email is required."},403);
+   const requestId=typeof body.requestId==="string"?body.requestId:"";
+   if(!/^[0-9a-f-]{36}$/i.test(requestId)||typeof body.accept!=="boolean")return reply({error:"A valid ownership request response is required."},400);
+   const {data,error}=await db.rpc("respond_ownership_transfer",{p_actor_uid:uid,p_request_id:requestId,p_accept:body.accept});
+   if(error)throw error;
+   return reply({ownershipResponse:data});
   }
   if(action==="set_platform_controls"){
    if(!founder)return reply({error:"Only the Founder can change platform controls."},403);
