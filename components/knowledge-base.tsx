@@ -144,6 +144,21 @@ export default function KnowledgeBase() {
     return totalSaved;
   };
 
+  const reindexDocument = async (doc: KnowledgeDocument) => {
+    if (!user || doc.status !== "ready") return;
+    setWorkingId(doc.id); setError(""); setNotice(`Preparing semantic indexing for “${doc.title}”…`);
+    try {
+      const indexed = await indexDocumentEmbeddings(doc.id);
+      setNotice(indexed
+        ? `Semantic indexing complete: ${indexed} passages updated.`
+        : "This document already has semantic embeddings.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Semantic indexing failed.");
+    } finally {
+      setWorkingId("");
+    }
+  };
+
   const search = async () => {
     if (!query.trim() || !user) return;
     setWorkingId("search"); setError(""); setNotice("");
@@ -315,6 +330,7 @@ export default function KnowledgeBase() {
               </span>
             </div>
             <div className="kb-doc-actions">
+              <button onClick={() => void reindexDocument(doc)} disabled={workingId === doc.id || doc.status !== "ready"}><Activity size={12}/> Semantic index</button>
               <button onClick={() => void download(doc)} disabled={workingId === doc.id}><Download size={12}/> Download</button>
               <button className="danger" onClick={() => void remove(doc)} disabled={workingId === doc.id}><Trash2 size={12}/> Delete</button>
               <label className="kb-retention"> <BookOpen size={12}/> Retention date
