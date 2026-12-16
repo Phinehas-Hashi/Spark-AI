@@ -15,6 +15,6 @@ export default function AuthScreen(){
  {error&&<p className="auth-error" role="alert">{error}</p>}<button className="auth-submit" disabled={busy}>{busy?"Please wait…":mode==="signin"?"Sign in":"Create account"} <ArrowRight size={16}/></button></form>
  <div className="auth-divider"><span/>OR<span/></div><button className="google-signin" onClick={google} disabled={busy}>Continue with Google</button>
  <p className="auth-switch">{mode==="signin"?"New to Spark AI?":"Already have an account?"} <button onClick={()=>{setMode(mode==="signin"?"signup":"signin");setError("")}}>{mode==="signin"?"Create account":"Sign in"}</button></p>
- <p className="auth-privacy">Your account uses Spark Stack's existing Firebase identity service. Spark AI conversations are stored separately from Academy records.</p>
+ <p className="auth-privacy">Your account uses Spark Stack&apos;s existing Firebase identity service. Spark AI conversations are stored separately from Academy records.</p>
  </div></main>
 }
