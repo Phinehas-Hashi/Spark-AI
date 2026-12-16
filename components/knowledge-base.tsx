@@ -1,0 +1,267 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { useSparkAuth } from "@/components/auth-provider";
+import { Activity, BookOpen, CheckCircle2, Clock3, Download, FileText, FolderOpen, Search, Trash2, UploadCloud, XCircle } from "lucide-react";
+
+type KnowledgeDocument = {
+  id: string;
+  title: string;
+  original_filename: string;
+  mime_type: string;
+  file_size_bytes: number;
+  status: "uploaded" | "processing" | "ready" | "failed" | "deleting";
+  chunk_count: number;
+  extracted_characters: number;
+  created_at: string;
+  processed_at?: string | null;
+  retention_expires_at?: string | null;
+  error_message?: string | null;
+};
+type SearchResult = {
+  chunk_id: string;
+  document_id: string;
+  document_title: string;
+  original_filename: string;
+  content: string;
+  page_number: number | null;
+  section_title: string | null;
+  chunk_index: number;
+  rank: number;
+};
+
+function formatSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export default function KnowledgeBase() {
+  const { user } = useSparkAuth();
+  const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [workingId, setWorkingId] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const token = useCallback(async () => user ? user.getIdToken() : "", [user]);
+
+  const loadDocuments = useCallback(async () => {
+    if (!user) return;
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch("/api/knowledge", { headers: { Authorization: `Bearer ${await token()}` }, cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not load your documents.");
+      setDocuments(Array.isArray(data.documents) ? data.documents : []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load your documents.");
+    } finally {
+      setLoading(false);
+    }
+  }, [user, token]);
+
+  useEffect(() => { void loadDocuments(); }, [loadDocuments]);
+
+  const upload = async (file?: File) => {
+    if (!file || !user) return;
+    setUploading(true); setError(""); setNotice(""); setResults([]);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const response = await fetch("/api/knowledge", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${await token()}` },
+        body: form,
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Document upload failed.");
+      setNotice(`Added “${data.document?.title || file.name}” to your Knowledge Base.`);
+      await loadDocuments();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Document upload failed.");
+      await loadDocuments();
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const search = async () => {
+    if (!query.trim() || !user) return;
+    setWorkingId("search"); setError(""); setNotice("");
+    try {
+      const response = await fetch("/api/knowledge/search", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${await token()}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ query }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Knowledge search failed.");
+      setResults(Array.isArray(data.results) ? data.results : []);
+      if (!data.results?.length) setNotice("No matching passages found in ready documents.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Knowledge search failed.");
+    } finally {
+      setWorkingId("");
+    }
+  };
+
+  const remove = async (doc: KnowledgeDocument) => {
+    if (!user || !window.confirm(`Delete “${doc.title}” and its stored file and extracted text?`)) return;
+    setWorkingId(doc.id); setError(""); setNotice("");
+    try {
+      const response = await fetch(`/api/knowledge/${doc.id}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${await token()}` },
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not delete this document.");
+      setDocuments(current => current.filter(item => item.id !== doc.id));
+      setResults(current => current.filter(item => item.document_id !== doc.id));
+      setNotice("Document and indexed content deleted.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not delete this document.");
+    } finally {
+      setWorkingId("");
+    }
+  };
+
+  const download = async (doc: KnowledgeDocument) => {
+    if (!user) return;
+    setWorkingId(doc.id); setError("");
+    try {
+      const response = await fetch(`/api/knowledge/${doc.id}`, { headers: { Authorization: `Bearer ${await token()}` } });
+      const data = await response.json();
+      if (!response.ok || typeof data.url !== "string") throw new Error(data.error || "Could not prepare a secure download.");
+      window.open(data.url, "_blank", "noopener,noreferrer");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not download this document.");
+    } finally {
+      setWorkingId("");
+    }
+  };
+
+  const updateRetention = async (doc: KnowledgeDocument, value: string) => {
+    if (!user) return;
+    setWorkingId(doc.id); setError(""); setNotice("");
+    try {
+      const response = await fetch(`/api/knowledge/${doc.id}`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${await token()}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ retentionExpiresAt: value ? new Date(`${value}T23:59:59`).toISOString() : null }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not update retention.");
+      setDocuments(current => current.map(item => item.id === doc.id ? { ...item, retention_expires_at: data.document.retention_expires_at } : item));
+      setNotice(value ? "Retention date updated." : "Automatic expiry cleared. This document remains until you delete it.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not update retention.");
+    } finally {
+      setWorkingId("");
+    }
+  };
+
+  return (
+    <div className="kb-page">
+      <style jsx>{`
+        .kb-page{width:min(100%,1120px);margin:0 auto;padding:40px 42px 32px;flex:1;color:#eeeae1}
+        .kb-head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:24px}
+        .kb-head h1{font:700 clamp(34px,4vw,48px) Manrope,sans-serif;letter-spacing:-2px;margin:9px 0 7px}.kb-head h1 span{color:var(--gold)}
+        .kb-head p{font-size:12px;line-height:1.7;color:#9294a0;max-width:580px;margin:0}
+        .kb-upload{display:inline-flex;align-items:center;gap:9px;padding:11px 15px;border:1px solid #8a7047;border-radius:8px;background:#d6ad631a;color:#e7c781;font-size:10px;white-space:nowrap;cursor:pointer}
+        .kb-upload input{display:none}.kb-upload:has(input:disabled){opacity:.55;cursor:wait}
+        .kb-policy{padding:13px 16px;border:1px solid #3a3941;border-radius:9px;background:#15161c;color:#a4a3ac;font-size:10px;line-height:1.8;margin-bottom:18px}
+        .kb-policy strong{color:#e2c17e}
+        .kb-alert{padding:11px 13px;border-radius:8px;font-size:10px;line-height:1.6;margin-bottom:12px}
+        .kb-error{border:1px solid #754b4b;background:#241819;color:#e7b4b4}.kb-notice{border:1px solid #51452f;background:#d6ad630d;color:#e4c989}
+        .kb-search{display:flex;gap:9px;margin-bottom:22px}
+        .kb-search input{flex:1;min-width:0;padding:13px 14px;border:1px solid #34333c;border-radius:8px;background:#14151b;color:#eeeae1;outline:none;font:inherit;font-size:11px}
+        .kb-search input:focus{border-color:#8a7047}.kb-search button{display:flex;align-items:center;gap:8px;padding:0 15px;border:1px solid #6f5b3a;border-radius:8px;background:#d6ad6317;color:#e4c47e;font-size:10px}
+        .kb-section-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 11px}
+        .kb-section-head strong{font-size:10px;letter-spacing:1.2px;color:#c7c3bd}.kb-section-head span{font-size:9px;color:#858794}
+        .kb-docs{display:flex;flex-direction:column;gap:9px}
+        .kb-doc{padding:14px;border:1px solid #2e2f37;border-radius:10px;background:linear-gradient(110deg,#191a20,#121319)}
+        .kb-doc-top{display:flex;align-items:flex-start;gap:11px}
+        .kb-file-icon{width:36px;height:36px;display:grid;place-items:center;flex:none;border-radius:9px;background:#d6ad6314;color:#d9b66e}
+        .kb-doc-copy{flex:1;min-width:0}.kb-doc-copy strong{display:block;font-size:11px;overflow-wrap:anywhere}.kb-doc-copy small{display:block;color:#858794;font-size:9px;margin-top:5px;line-height:1.6}
+        .kb-status{display:inline-flex;align-items:center;gap:5px;font-size:8px;letter-spacing:.8px;color:#a6a6af;white-space:nowrap}
+        .kb-status.ready{color:#a9c6a6}.kb-status.failed{color:#d79b9b}
+        .kb-doc-actions{display:flex;align-items:center;gap:7px;margin-top:12px;padding-left:47px}
+        .kb-doc-actions button{display:inline-flex;align-items:center;gap:6px;padding:7px 9px;border:1px solid #363640;border-radius:6px;background:#17181f;color:#bdbdc5;font-size:9px}
+        .kb-doc-actions button:disabled{opacity:.45}.kb-doc-actions .danger{color:#d7a0a0;border-color:#593b3b}
+        .kb-retention{display:flex;align-items:center;gap:7px;margin-left:auto;color:#858794;font-size:9px}
+        .kb-retention input{max-width:132px;padding:6px;border:1px solid #363640;border-radius:6px;background:#121319;color:#aaa;font:inherit}
+        .kb-results{display:flex;flex-direction:column;gap:9px;margin:0 0 24px}
+        .kb-result{padding:14px;border:1px solid #36333a;border-radius:9px;background:#17171e}
+        .kb-result-top{display:flex;justify-content:space-between;gap:10px;color:#e3c27e;font-size:10px}.kb-result small{color:#898a95;font-size:9px}
+        .kb-result p{font-size:10px;line-height:1.8;color:#c1c0c5;margin:10px 0 0;white-space:pre-wrap}
+        .kb-empty{padding:28px 18px;text-align:center;border:1px dashed #38343b;border-radius:10px;color:#9294a0;font-size:10px;line-height:1.8}
+        @media(max-width:760px){.kb-page{padding:29px 18px 22px}.kb-head{flex-direction:column}.kb-head p{max-width:310px}.kb-doc-actions{padding-left:0;flex-wrap:wrap}.kb-retention{width:100%;margin:3px 0 0}.kb-retention input{max-width:150px}.kb-search button{padding:0 11px}.kb-status{font-size:7px}}
+      `}</style>
+      <div className="kb-head">
+        <div>
+          <div className="eyebrow"><span className="eyebrow-line" /> PRIVATE FILES & RETRIEVAL</div>
+          <h1>Knowledge Base<span>.</span></h1>
+          <p>Upload documents, index their text and search for relevant passages with source references. Files are private to your signed-in account.</p>
+        </div>
+        <label className="kb-upload">
+          <UploadCloud size={15} /> {uploading ? "Indexing…" : "Upload document"}
+          <input type="file" accept=".pdf,.docx,.txt,.md,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/csv" disabled={uploading} onChange={event => { const file = event.target.files?.[0]; void upload(file); event.currentTarget.value = ""; }} />
+        </label>
+      </div>
+
+      <div className="kb-policy"><strong>Private preview storage.</strong> PDF, DOCX, TXT, Markdown and CSV · 20 MB maximum per file. Files are stored in a private bucket; retrieval is owner-scoped. Scanned PDFs without selectable text currently require OCR and will be reported as unindexable. Search currently uses English full-text matching; semantic vector search is a later enhancement.</div>
+      {error && <div className="kb-alert kb-error" role="alert">{error}</div>}
+      {notice && <div className="kb-alert kb-notice" role="status">{notice}</div>}
+
+      <div className="kb-search">
+        <input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter") void search(); }} placeholder="Search across your indexed documents…" aria-label="Search Knowledge Base" />
+        <button onClick={() => void search()} disabled={workingId === "search" || query.trim().length < 2}><Search size={14}/>{workingId === "search" ? "Searching…" : "Search"}</button>
+      </div>
+
+      {results.length > 0 && <>
+        <div className="kb-section-head"><strong>SEARCH RESULTS</strong><span>{results.length} matching passages</span></div>
+        <div className="kb-results">
+          {results.map(result => <article className="kb-result" key={result.chunk_id}>
+            <div className="kb-result-top"><strong>{result.document_title}</strong><small>{result.page_number ? `Page ${result.page_number}` : `Section ${result.chunk_index + 1}`}</small></div>
+            <small>{result.original_filename} · Source passage {result.chunk_index + 1}</small>
+            <p>{result.content}</p>
+          </article>)}
+        </div>
+      </>}
+
+      <div className="kb-section-head"><strong>YOUR DOCUMENTS</strong><span>{documents.length} / 100 stored</span></div>
+      <div className="kb-docs">
+        {loading ? <div className="kb-empty"><Activity size={18}/> Loading your private documents…</div> : documents.length === 0 ? (
+          <div className="kb-empty"><FolderOpen size={22}/><br/>No documents yet. Upload a PDF, Word document, text file, Markdown file or CSV to start building your Knowledge Base.</div>
+        ) : documents.map(doc => (
+          <article className="kb-doc" key={doc.id}>
+            <div className="kb-doc-top">
+              <span className="kb-file-icon"><FileText size={18}/></span>
+              <div className="kb-doc-copy">
+                <strong>{doc.title}</strong>
+                <small>{doc.original_filename} · {formatSize(doc.file_size_bytes)} · {doc.chunk_count} passages · Added {new Date(doc.created_at).toLocaleDateString()}</small>
+                {doc.status === "failed" && doc.error_message && <small className="kb-status failed">{doc.error_message}</small>}
+              </div>
+              <span className={`kb-status ${doc.status === "ready" ? "ready" : doc.status === "failed" ? "failed" : ""}`}>
+                {doc.status === "ready" ? <CheckCircle2 size={12}/> : doc.status === "failed" ? <XCircle size={12}/> : <Clock3 size={12}/>}
+                {doc.status.toUpperCase()}
+              </span>
+            </div>
+            <div className="kb-doc-actions">
+              <button onClick={() => void download(doc)} disabled={workingId === doc.id}><Download size={12}/> Download</button>
+              <button className="danger" onClick={() => void remove(doc)} disabled={workingId === doc.id}><Trash2 size={12}/> Delete</button>
+              <label className="kb-retention"> <BookOpen size={12}/> Auto-expire
+                <input type="date" min={new Date().toISOString().slice(0,10)} max={new Date(Date.now()+730*86400000).toISOString().slice(0,10)} value={doc.retention_expires_at ? new Date(doc.retention_expires_at).toISOString().slice(0,10) : ""} onChange={event => void updateRetention(doc, event.target.value)} aria-label={`Retention date for ${doc.title}`}/>
+              </label>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
