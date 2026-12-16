@@ -76,6 +76,44 @@ Deno.serve(async(request:Request)=>{
    if(error)throw error;return reply({released:Boolean(data)});
   }
   if(action==="save_assistant"){const id=typeof body.conversationId==="string"?body.conversationId:"",content=typeof body.content==="string"?body.content.trim().slice(0,24000):"",model=typeof body.model==="string"?body.model.slice(0,160):null;if(!/^[0-9a-f-]{36}$/i.test(id)||!content)return reply({error:"Invalid assistant message."},400);const {data:conversation,error:ce}=await db.from("conversations").select("id,title").eq("id",id).eq("owner_uid",uid).eq("status","active").maybeSingle();if(ce)throw ce;if(!conversation)return reply({error:"Conversation not found."},404);const {error:se}=await db.from("messages").insert({conversation_id:id,owner_uid:uid,role:"assistant",content,model});if(se)throw se;const now=new Date().toISOString(),title=conversation.title==="New conversation"&&typeof body.firstUserMessage==="string"?(body.firstUserMessage.trim().slice(0,80)||conversation.title):conversation.title;const {error:ue}=await db.from("conversations").update({title,updated_at:now,last_message_at:now}).eq("id",id).eq("owner_uid",uid);if(ue)throw ue;const inputTokens=Number.isFinite(Number(body.inputTokens))?Math.max(0,Math.min(10000000,Math.trunc(Number(body.inputTokens)))):0;const outputTokens=Number.isFinite(Number(body.outputTokens))?Math.max(0,Math.min(10000000,Math.trunc(Number(body.outputTokens)))):0;return reply({saved:true})}
+
+  if(action==="list_workflows"){
+   const {data,error}=await db.from("workflow_definitions").select("id,name,description,version,status,definition,created_at,updated_at").eq("owner_uid",uid).neq("status","archived").order("updated_at",{ascending:false}).limit(100);
+   if(error)throw error;return reply({workflows:data??[]});
+  }
+  if(action==="save_workflow"){
+   const id=typeof body.id==="string"?body.id:"",name=typeof body.name==="string"?body.name.trim().slice(0,120):"",description=typeof body.description==="string"?body.description.trim().slice(0,2000):"",definition=body.definition;
+   if(!name||!definition||typeof definition!=="object"||Array.isArray(definition)||JSON.stringify(definition).length>100000)return reply({error:"Provide a workflow name and a valid workflow definition."},400);
+   const record={name,description,definition,status:"draft",updated_at:new Date().toISOString()};
+   if(id){
+    if(!/^[0-9a-f-]{36}$/i.test(id))return reply({error:"Invalid workflow ID."},400);
+    const {data:existing,error:lookupError}=await db.from("workflow_definitions").select("id,version").eq("id",id).eq("owner_uid",uid).maybeSingle();
+    if(lookupError)throw lookupError;if(!existing)return reply({error:"Workflow not found."},404);
+    const {data,error}=await db.from("workflow_definitions").update({...record,version:Number(existing.version)+1}).eq("id",id).eq("owner_uid",uid).select("id,name,description,version,status,definition,created_at,updated_at").single();
+    if(error)throw error;return reply({workflow:data});
+   }
+   const {data,error}=await db.from("workflow_definitions").insert({...record,owner_uid:uid}).select("id,name,description,version,status,definition,created_at,updated_at").single();
+   if(error)throw error;return reply({workflow:data},201);
+  }
+  if(action==="list_agents"){
+   const {data,error}=await db.from("agent_profiles").select("id,name,description,instructions,workflow_id,status,settings,created_at,updated_at").eq("owner_uid",uid).neq("status","archived").order("updated_at",{ascending:false}).limit(100);
+   if(error)throw error;return reply({agents:data??[]});
+  }
+  if(action==="save_agent"){
+   const id=typeof body.id==="string"?body.id:"",name=typeof body.name==="string"?body.name.trim().slice(0,120):"",description=typeof body.description==="string"?body.description.trim().slice(0,2000):"",instructions=typeof body.instructions==="string"?body.instructions.trim().slice(0,12000):"",workflowId=typeof body.workflowId==="string"?body.workflowId:null;
+   if(!name)return reply({error:"An agent name is required."},400);
+   if(workflowId){const {data:workflow,error}=await db.from("workflow_definitions").select("id").eq("id",workflowId).eq("owner_uid",uid).maybeSingle();if(error)throw error;if(!workflow)return reply({error:"The selected workflow was not found."},404);}
+   const record={name,description,instructions,workflow_id:workflowId,status:"draft",updated_at:new Date().toISOString()};
+   if(id){
+    if(!/^[0-9a-f-]{36}$/i.test(id))return reply({error:"Invalid agent ID."},400);
+    const {data:existing,error:lookupError}=await db.from("agent_profiles").select("id").eq("id",id).eq("owner_uid",uid).maybeSingle();
+    if(lookupError)throw lookupError;if(!existing)return reply({error:"Agent not found."},404);
+    const {data,error}=await db.from("agent_profiles").update(record).eq("id",id).eq("owner_uid",uid).select("id,name,description,instructions,workflow_id,status,settings,created_at,updated_at").single();
+    if(error)throw error;return reply({agent:data});
+   }
+   const {data,error}=await db.from("agent_profiles").insert({...record,owner_uid:uid}).select("id,name,description,instructions,workflow_id,status,settings,created_at,updated_at").single();
+   if(error)throw error;return reply({agent:data},201);
+  }
   return reply({error:"Unknown data operation."},400);
  }catch(error){console.error("Spark AI data operation failed",error instanceof Error?error.message:"unknown");return reply({error:"Spark AI data operation failed."},500)}
 });
