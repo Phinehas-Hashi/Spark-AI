@@ -2,7 +2,7 @@
 
 import {useEffect,useState} from "react";
 import {useSparkAuth} from "@/components/auth-provider";
-import {Activity,ArrowRight,Bot,Check,Clock3,Plus,Save,ShieldCheck,Sparkles,Workflow} from "lucide-react";
+import {Activity,Bot,Save,ShieldCheck,Workflow} from "lucide-react";
 
 type WorkflowRecord={id:string;name:string;description:string;version:number;status:string;definition:Record<string,unknown>;updated_at:string};
 type AgentRecord={id:string;name:string;description:string;instructions:string;workflow_id:string|null;status:string};
