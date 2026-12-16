@@ -171,6 +171,64 @@ Deno.serve(async(request:Request)=>{
    if(ee)throw ee;return reply({approval,executionEnabled:false});
   }
 
+
+  if(action==="list_execution_history"){
+   const {data:runs,error}=await db.from("agent_runs").select("id,agent_id,workflow_id,status,input,output,error_code,started_at,finished_at,cancel_requested_at,created_at").eq("owner_uid",uid).order("created_at",{ascending:false}).limit(100);
+   if(error)throw error;const ids=(runs??[]).map((r)=>r.id);let events:unknown[]=[];
+   if(ids.length){const {data,error:ev}=await db.from("execution_events").select("id,run_id,event_type,message,metadata,created_at").eq("owner_uid",uid).in("run_id",ids).order("created_at",{ascending:true}).limit(1000);if(ev)throw ev;events=data??[];}
+   return reply({runs:runs??[],events});
+  }
+  if(action==="cancel_execution"){
+   const runId=typeof body.runId==="string"?body.runId:"";if(!/^[0-9a-f-]{36}$/i.test(runId))return reply({error:"Invalid run ID."},400);
+   const {data:run,error:re}=await db.from("agent_runs").select("id,status,input").eq("id",runId).eq("owner_uid",uid).maybeSingle();
+   if(re)throw re;if(!run)return reply({error:"Run not found."},404);
+   if(!["queued","waiting_approval"].includes(run.status))return reply({error:"Only queued or approval-waiting records can be cancelled. Running work has no active executor."},409);
+   const {data:updated,error}=await db.from("agent_runs").update({status:"cancelled",cancel_requested_at:new Date().toISOString(),finished_at:new Date().toISOString()}).eq("id",runId).eq("owner_uid",uid).in("status",["queued","waiting_approval"]).select("id,status").maybeSingle();
+   if(error)throw error;if(!updated)return reply({error:"Run status changed. Refresh and retry."},409);
+   await db.from("approval_requests").update({status:"cancelled",decision_note:"Cancelled by owner.",decided_at:new Date().toISOString()}).eq("run_id",runId).eq("owner_uid",uid).eq("status","pending");
+   const {error:ee}=await db.from("execution_events").insert({owner_uid:uid,run_id:runId,event_type:"cancel_requested",message:"Owner cancelled this review-only run. No tool execution occurred.",metadata:{cancelled:true}});if(ee)throw ee;
+   return reply({run:updated,executionEnabled:false});
+  }
+  if(action==="list_evaluation_cases"){
+   const {data,error}=await db.from("evaluation_cases").select("id,name,input,expected,criteria,created_at,updated_at").eq("owner_uid",uid).order("updated_at",{ascending:false}).limit(100);
+   if(error)throw error;return reply({cases:data??[]});
+  }
+  if(action==="save_evaluation_case"){
+   const id=typeof body.id==="string"?body.id:"",name=typeof body.name==="string"?body.name.trim().slice(0,120):"",input=body.input,expected=body.expected,criteria=body.criteria;
+   const valid=(v:unknown)=>!!v&&typeof v==="object"&&!Array.isArray(v)&&JSON.stringify(v).length<=20000;
+   if(!name||!valid(input)||!valid(expected)||!valid(criteria))return reply({error:"Provide a name and valid JSON objects for input, expected output and criteria (20 KB each max)."},400);
+   const record={name,input,expected,criteria,updated_at:new Date().toISOString()};
+   if(id){if(!/^[0-9a-f-]{36}$/i.test(id))return reply({error:"Invalid evaluation case ID."},400);const {data,error}=await db.from("evaluation_cases").update(record).eq("id",id).eq("owner_uid",uid).select("id,name,input,expected,criteria,created_at,updated_at").maybeSingle();if(error)throw error;if(!data)return reply({error:"Evaluation case not found."},404);return reply({case:data});}
+   const {data,error}=await db.from("evaluation_cases").insert({...record,owner_uid:uid}).select("id,name,input,expected,criteria,created_at,updated_at").single();if(error)throw error;return reply({case:data},201);
+  }
+  if(action==="list_evaluation_runs"){
+   const {data,error}=await db.from("evaluation_runs").select("id,agent_id,status,summary,created_at,finished_at").eq("owner_uid",uid).order("created_at",{ascending:false}).limit(100);
+   if(error)throw error;return reply({runs:data??[]});
+  }
+  if(action==="create_evaluation_run"){
+   const caseIds=body.caseIds;if(!Array.isArray(caseIds)||caseIds.length<1||caseIds.length>50||caseIds.some((x)=>typeof x!=="string"||!/^[0-9a-f-]{36}$/i.test(x))||new Set(caseIds).size!==caseIds.length)return reply({error:"Select between 1 and 50 unique evaluation cases."},400);
+   const {data:cases,error:ce}=await db.from("evaluation_cases").select("id,name").eq("owner_uid",uid).in("id",caseIds);if(ce)throw ce;if((cases??[]).length!==caseIds.length)return reply({error:"One or more evaluation cases were not found."},404);
+   const {data:run,error}=await db.from("evaluation_runs").insert({owner_uid:uid,status:"queued",summary:{mode:"manual_review",case_count:cases.length,case_ids:caseIds,execution_enabled:false}}).select("id,agent_id,status,summary,created_at,finished_at").single();if(error)throw error;
+   const rows=caseIds.map((caseId)=>({owner_uid:uid,evaluation_run_id:run.id,case_id:caseId,passed:null,actual:{},notes:"Awaiting manual review."}));
+   const {error:re}=await db.from("evaluation_results").insert(rows);if(re)throw re;return reply({run,executionEnabled:false},201);
+  }
+  if(action==="record_evaluation_result"){
+   const runId=typeof body.runId==="string"?body.runId:"",caseId=typeof body.caseId==="string"?body.caseId:"",passed=body.passed,score=body.score,actual=body.actual,notes=typeof body.notes==="string"?body.notes.trim().slice(0,2000):"";
+   if(!/^[0-9a-f-]{36}$/i.test(runId)||!/^[0-9a-f-]{36}$/i.test(caseId)||typeof passed!=="boolean"||typeof score!=="number"||!Number.isFinite(score)||score<0||score>100||!actual||typeof actual!=="object"||Array.isArray(actual)||JSON.stringify(actual).length>20000)return reply({error:"Provide valid case result details and a score from 0 to 100."},400);
+   const {data:run,error:re}=await db.from("evaluation_runs").select("id,status").eq("id",runId).eq("owner_uid",uid).maybeSingle();if(re)throw re;if(!run)return reply({error:"Evaluation run not found."},404);
+   const {data:result,error}=await db.from("evaluation_results").update({passed,score,actual,notes}).eq("evaluation_run_id",runId).eq("case_id",caseId).eq("owner_uid",uid).select("id,case_id,passed,score,actual,notes").maybeSingle();if(error)throw error;if(!result)return reply({error:"Evaluation case result not found."},404);
+   const {data:remaining,error:ce}=await db.from("evaluation_results").select("id").eq("evaluation_run_id",runId).eq("owner_uid",uid).is("passed",null);if(ce)throw ce;
+   if((remaining??[]).length===0){const {error:ue}=await db.from("evaluation_runs").update({status:"completed",finished_at:new Date().toISOString(),summary:{mode:"manual_review",completed:true,execution_enabled:false}}).eq("id",runId).eq("owner_uid",uid);if(ue)throw ue;}
+   return reply({result,remaining:(remaining??[]).length,executionEnabled:false});
+  }
+  if(action==="get_evaluation_results"){
+   const runId=typeof body.runId==="string"?body.runId:"";if(!/^[0-9a-f-]{36}$/i.test(runId))return reply({error:"Invalid evaluation run ID."},400);
+   const {data:run,error:re}=await db.from("evaluation_runs").select("id,status,summary,created_at,finished_at").eq("id",runId).eq("owner_uid",uid).maybeSingle();if(re)throw re;if(!run)return reply({error:"Evaluation run not found."},404);
+   const {data,error}=await db.from("evaluation_results").select("id,case_id,passed,score,actual,notes,created_at").eq("evaluation_run_id",runId).eq("owner_uid",uid).order("created_at");if(error)throw error;
+   const ids=(data??[]).map((x)=>x.case_id).filter(Boolean);let cases:unknown[]=[];if(ids.length){const {data:cs,error:xe}=await db.from("evaluation_cases").select("id,name,input,expected,criteria").eq("owner_uid",uid).in("id",ids);if(xe)throw xe;cases=cs??[];}
+   return reply({run,results:data??[],cases});
+  }
+
   return reply({error:"Unknown data operation."},400);
  }catch(error){console.error("Spark AI data operation failed",error instanceof Error?error.message:"unknown");return reply({error:"Spark AI data operation failed."},500)}
 });

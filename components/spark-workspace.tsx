@@ -6,11 +6,12 @@ import AuthScreen from "@/components/auth-screen";
 import KnowledgeBase from "@/components/knowledge-base";
 import StudioBuilder from "@/components/studio-builder";
 import ToolRegistry from "@/components/tool-registry";
+import ExecutionCenter from "@/components/execution-center";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import {
   Activity, ArrowUp, AudioLines, Bot, BrainCircuit, ChevronRight, CircleHelp, ClipboardCheck, ShieldCheck,
-  Code2, FileText, FolderOpen, Globe2, History, Layers3, Menu, MessageSquare,
+  Code2, CheckCircle2, FileText, FolderOpen, Globe2, History, Layers3, Menu, MessageSquare,
   MoreHorizontal, Paperclip, Plus, Send, Settings2, Sparkles, WandSparkles,
   X, Zap
 } from "lucide-react";
@@ -23,6 +24,8 @@ const navigation = [
   { label: "AI Agents", icon: Bot, section: "WORKSPACE" },
   { label: "Tool Registry", icon: ShieldCheck, section: "WORKSPACE" },
   { label: "Approvals", icon: ClipboardCheck, section: "WORKSPACE" },
+  { label: "Execution History", icon: Activity, section: "WORKSPACE" },
+  { label: "Evaluations", icon: CheckCircle2, section: "WORKSPACE" },
   { label: "History", icon: History, section: "WORKSPACE" },
   { label: "Usage", icon: Activity, section: "MANAGE" },
   { label: "Settings", icon: Settings2, section: "MANAGE" }
@@ -412,6 +415,10 @@ export default function SparkWorkspace() {
           <ToolRegistry mode="tools" />
         ) : active === "Approvals" ? (
           <ToolRegistry mode="approvals" />
+        ) : active === "Execution History" ? (
+          <ExecutionCenter mode="history" />
+        ) : active === "Evaluations" ? (
+          <ExecutionCenter mode="evaluations" />
         ) : active === "Knowledge Base" ? (
           <KnowledgeBase />
         ) : active === "Usage" ? (
