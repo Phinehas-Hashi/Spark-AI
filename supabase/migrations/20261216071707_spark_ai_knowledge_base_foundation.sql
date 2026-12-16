@@ -1,6 +1,6 @@
 create schema if not exists spark_ai;
 revoke all on schema spark_ai from public, anon, authenticated;
-grant usage on schema spark_ai to service_role;
+grant usage on schema spark_ai to anon, authenticated, service_role;
 
 create table if not exists spark_ai.knowledge_documents (
   id uuid primary key default gen_random_uuid(),
