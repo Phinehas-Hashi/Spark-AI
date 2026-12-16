@@ -9,6 +9,7 @@ import ToolRegistry from "@/components/tool-registry";
 import ExecutionCenter from "@/components/execution-center";
 import SecurityLab from "@/components/security-lab";
 import SettingsCenter from "@/components/settings-center";
+import AdminCenter from "@/components/admin-center";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import {
@@ -31,7 +32,8 @@ const navigation = [
   { label: "Sandbox & Security", icon: ShieldCheck, section: "WORKSPACE" },
   { label: "History", icon: History, section: "WORKSPACE" },
   { label: "Usage", icon: Activity, section: "MANAGE" },
-  { label: "Settings", icon: Settings2, section: "MANAGE" }
+  { label: "Settings", icon: Settings2, section: "MANAGE" },
+  { label: "Administration", icon: ShieldCheck, section: "ADMIN" }
 ];
 
 const prompts = [
@@ -225,7 +227,7 @@ export default function SparkWorkspace() {
         </button>
 
         <div className="nav-scroll">
-          {["MAIN", "WORKSPACE", "MANAGE"].map(section => (
+          {["MAIN", "WORKSPACE", "MANAGE", "ADMIN"].map(section => (
             <div className="nav-group" key={section}>
               <p className="nav-label">{section}</p>
               {navigation.filter(item => item.section === section).map(item => {
@@ -459,6 +461,8 @@ export default function SparkWorkspace() {
           </div>
         ) : active === "Settings" ? (
           <SettingsCenter onDefaultModelChange={setSelectedModel} />
+        ) : active === "Administration" ? (
+          <AdminCenter />
         ) : active === "History" ? (
           <div className="history-page">
             <style jsx>{`
