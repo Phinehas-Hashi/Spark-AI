@@ -8,6 +8,6 @@ export async function verifySparkFirebaseToken(token:string){
  try{
   const {payload}=await jwtVerify(token,jwks,{issuer,audience:projectId,algorithms:["RS256"],clockTolerance:5});
   if(typeof payload.sub!=="string"||payload.sub.length<1||payload.sub.length>128)throw new Error("UNAUTHENTICATED");
-  return {uid:payload.sub,email:typeof payload.email==="string"?payload.email:null,name:typeof payload.name==="string"?payload.name:null};
+  return {uid:payload.sub,email:typeof payload.email==="string"?payload.email:null,emailVerified:payload.email_verified===true,name:typeof payload.name==="string"?payload.name:null};
  }catch{throw new Error("UNAUTHENTICATED")}
 }
