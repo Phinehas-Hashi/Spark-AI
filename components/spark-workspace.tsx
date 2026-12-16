@@ -2,11 +2,10 @@
 
 import { useState } from "react";
 import {
-  Activity, ArrowDown, ArrowUp, AudioLines, Bot, BrainCircuit, ChevronDown,
-  ChevronRight, CircleHelp, Code2, Command, Compass, FileText, FolderOpen,
-  Globe2, History, Layers3, Menu, MessageSquare, MoreHorizontal, Paperclip,
-  Plus, Search, Send, Settings2, ShieldCheck, Sparkles, WandSparkles, X,
-  Zap
+  Activity, ArrowUp, AudioLines, Bot, BrainCircuit, ChevronDown,
+  ChevronRight, CircleHelp, Code2, FileText, FolderOpen, Globe2, History,
+  Layers3, Menu, MessageSquare, MoreHorizontal, Paperclip, Plus, Settings2,
+  ShieldCheck, Sparkles, WandSparkles, X, Zap
 } from "lucide-react";
 
 const navigation = [
