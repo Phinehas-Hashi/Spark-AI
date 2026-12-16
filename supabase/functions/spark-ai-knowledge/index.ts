@@ -275,15 +275,91 @@ Deno.serve(async (request: Request) => {
       return reply({ documents: data ?? [] });
     }
 
+    if (action === "embedding-pending") {
+      const documentId = typeof body.documentId === "string" ? body.documentId : "";
+      if (!/^[0-9a-f-]{36}$/i.test(documentId)) return reply({ error: "Invalid document reference." }, 400);
+      const { data: document, error: documentError } = await client.schema("spark_ai").from("knowledge_documents")
+        .select("id").eq("id", documentId).eq("owner_uid", uid).eq("status", "ready").maybeSingle();
+      if (documentError) throw documentError;
+      if (!document) return reply({ error: "Document not found." }, 404);
+      const limit = Number.isInteger(body.limit) ? Math.max(1, Math.min(100, Number(body.limit))) : 100;
+      const { data, error } = await client.schema("spark_ai").from("knowledge_chunks")
+        .select("id,content,chunk_index,page_number")
+        .eq("document_id", documentId).eq("owner_uid", uid).is("embedding", null)
+        .order("chunk_index", { ascending: true }).limit(limit);
+      if (error) throw error;
+      return reply({ chunks: data ?? [] });
+    }
+
+    if (action === "embedding-save") {
+      const documentId = typeof body.documentId === "string" ? body.documentId : "";
+      const model = body.model;
+      const entries = body.embeddings;
+      if (!/^[0-9a-f-]{36}$/i.test(documentId) || model !== "Xenova/all-MiniLM-L6-v2"
+        || !Array.isArray(entries) || entries.length < 1 || entries.length > 50) {
+        return reply({ error: "Invalid embedding batch." }, 400);
+      }
+      const { data: document, error: documentError } = await client.schema("spark_ai").from("knowledge_documents")
+        .select("id").eq("id", documentId).eq("owner_uid", uid).eq("status", "ready").maybeSingle();
+      if (documentError) throw documentError;
+      if (!document) return reply({ error: "Document not found." }, 404);
+      const seen = new Set<string>();
+      const validated = entries.map((entry) => {
+        if (!entry || typeof entry !== "object") throw new Error("Invalid embedding item.");
+        const item = entry as Record<string, unknown>;
+        if (typeof item.chunkId !== "string" || !/^[0-9a-f-]{36}$/i.test(item.chunkId)
+          || seen.has(item.chunkId) || !Array.isArray(item.vector) || item.vector.length !== 384
+          || item.vector.some((value) => typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) > 1.01)) {
+          throw new Error("Embedding vectors must contain 384 finite normalized values.");
+        }
+        seen.add(item.chunkId);
+        return { chunkId: item.chunkId, vector: item.vector as number[] };
+      });
+      let saved = 0;
+      for (let offset = 0; offset < validated.length; offset += 10) {
+        const batch = validated.slice(offset, offset + 10);
+        const results = await Promise.all(batch.map(async (item) => {
+          const vector = `[${item.vector.join(",")}]`;
+          const { data, error } = await client.schema("spark_ai").from("knowledge_chunks")
+            .update({ embedding: vector, embedding_model: model })
+            .eq("id", item.chunkId).eq("document_id", documentId).eq("owner_uid", uid)
+            .select("id").maybeSingle();
+          if (error) throw error;
+          if (!data) throw new Error("An embedding chunk was not found for this document.");
+          return data.id;
+        }));
+        saved += results.length;
+      }
+      return reply({ saved });
+    }
+
     if (action === "search") {
       const query = typeof body.query === "string" ? body.query.trim().slice(0, 500) : "";
       if (query.length < 2) return reply({ error: "Enter at least two characters to search." }, 400);
       const limit = Number.isInteger(body.limit) ? Number(body.limit) : 8;
-      const { data, error } = await client.schema("spark_ai").rpc("search_knowledge_chunks", {
-        p_owner_uid: uid,
-        p_query: query,
-        p_limit: Math.max(1, Math.min(20, limit)),
-      });
+      const rawEmbedding = body.embedding;
+      let data;
+      let error;
+      if (Array.isArray(rawEmbedding) && rawEmbedding.length === 384
+        && rawEmbedding.every((value) => typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= 1.01)) {
+        const vector = `[${rawEmbedding.join(",")}]`;
+        const hybrid = await client.schema("spark_ai").rpc("search_knowledge_chunks_hybrid", {
+          p_owner_uid: uid,
+          p_query: query,
+          p_query_embedding: vector,
+          p_limit: Math.max(1, Math.min(20, limit)),
+        });
+        data = hybrid.data;
+        error = hybrid.error;
+      } else {
+        const lexical = await client.schema("spark_ai").rpc("search_knowledge_chunks", {
+          p_owner_uid: uid,
+          p_query: query,
+          p_limit: Math.max(1, Math.min(20, limit)),
+        });
+        data = lexical.data;
+        error = lexical.error;
+      }
       if (error) throw error;
       return reply({ results: data ?? [] });
     }
