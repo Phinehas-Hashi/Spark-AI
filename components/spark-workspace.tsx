@@ -141,6 +141,7 @@ export default function SparkWorkspace() {
                   <Icon size={17} strokeWidth={1.8} /><span>{item.label}</span>
                 </button>;
               })}
+              {section === "WORKSPACE" && active === "History" && <div className="history-list">{conversations.length === 0 ? <p className="nav-label">No saved conversations yet</p> : conversations.map(item => <button key={item.id} className="nav-item" onClick={() => void openConversation(item.id)}><MessageSquare size={15}/><span>{item.title || "New conversation"}</span></button>)}</div>}
             </div>
           ))}
         </div>
