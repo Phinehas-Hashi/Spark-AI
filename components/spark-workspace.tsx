@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { useChat } from "@ai-sdk/react";
+import { DefaultChatTransport } from "ai";
 import {
-  Activity, ArrowDown, ArrowUp, AudioLines, Bot, BrainCircuit, ChevronDown,
-  ChevronRight, CircleHelp, Code2, Command, Compass, FileText, FolderOpen,
-  Globe2, History, Layers3, Menu, MessageSquare, MoreHorizontal, Paperclip,
-  Plus, Search, Send, Settings2, ShieldCheck, Sparkles, WandSparkles, X,
-  Zap
+  Activity, ArrowUp, AudioLines, Bot, BrainCircuit, ChevronRight, CircleHelp,
+  Code2, FileText, FolderOpen, Globe2, History, Layers3, Menu, MessageSquare,
+  MoreHorizontal, Paperclip, Plus, Send, Settings2, Sparkles, WandSparkles,
+  X, Zap
 } from "lucide-react";
 
 const navigation = [
@@ -29,15 +30,25 @@ const prompts = [
 
 export default function SparkWorkspace() {
   const [active, setActive] = useState("Workspace");
-  const [model, setModel] = useState("Auto · Best available");
-  const [modelOpen, setModelOpen] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [prompt, setPrompt] = useState("");
-  const [sent, setSent] = useState(false);
+  const { messages, sendMessage, setMessages, status, error, stop } = useChat({
+    transport: new DefaultChatTransport({ api: "/api/chat" })
+  });
 
   const submit = () => {
-    if (!prompt.trim()) return;
-    setSent(true);
+    const text = prompt.trim();
+    if (!text || status !== "ready") return;
+    void sendMessage({ text });
+    setPrompt("");
+  };
+
+  const newConversation = () => {
+    stop();
+    setMessages([]);
+    setPrompt("");
+    setActive("Workspace");
+    setMobileNav(false);
   };
 
   return (
@@ -50,8 +61,8 @@ export default function SparkWorkspace() {
           <button className="icon-button sidebar-close" aria-label="Close menu" onClick={() => setMobileNav(false)}><X size={17} /></button>
         </div>
 
-        <button className="new-chat" onClick={() => { setActive("Workspace"); setPrompt(""); setSent(false); setMobileNav(false); }}>
-          <Plus size={17} /> <span>New conversation</span><kbd>⌘ K</kbd>
+        <button className="new-chat" onClick={newConversation}>
+          <Plus size={17} /> <span>New conversation</span>
         </button>
 
         <div className="nav-scroll">
@@ -62,7 +73,6 @@ export default function SparkWorkspace() {
                 const Icon = item.icon;
                 return <button key={item.label} className={`nav-item ${active === item.label ? "active" : ""}`} onClick={() => { setActive(item.label); setMobileNav(false); }}>
                   <Icon size={17} strokeWidth={1.8} /><span>{item.label}</span>
-                  {item.label === "Model Hub" && <span className="nav-count">6</span>}
                 </button>;
               })}
             </div>
@@ -71,14 +81,14 @@ export default function SparkWorkspace() {
 
         <div className="sidebar-bottom">
           <div className="plan-card">
-            <div className="plan-top"><span className="plan-icon"><Zap size={14} /></span><span>SPARK ACCESS</span><span className="plan-live">ACTIVE</span></div>
-            <p>Your workspace is ready.</p>
+            <div className="plan-top"><span className="plan-icon"><Zap size={14} /></span><span>SPARK AI</span><span className="plan-live">PREVIEW</span></div>
+            <p>Core workspace foundation</p>
             <div className="plan-meter"><span /></div>
-            <small>Free model access · Provider limits apply</small>
+            <small>Provider access is configured by the workspace owner.</small>
           </div>
-          <button className="profile-row">
-            <div className="avatar">P</div><span className="profile-copy"><strong>Workspace owner</strong><small>Personal workspace</small></span><MoreHorizontal size={18} />
-          </button>
+          <div className="profile-row">
+            <div className="avatar">S</div><span className="profile-copy"><strong>Private workspace</strong><small>Account setup pending</small></span><MoreHorizontal size={18} />
+          </div>
         </div>
       </aside>
 
@@ -89,9 +99,9 @@ export default function SparkWorkspace() {
             <div className="breadcrumb"><span>Workspace</span><ChevronRight size={14} /><strong>{active}</strong></div>
           </div>
           <div className="top-actions">
-            <div className="system-status"><span className="status-dot" /> Systems operational</div>
+            <div className="system-status"><span className="status-dot" /> Preview environment</div>
             <button className="icon-button help-button" aria-label="Help"><CircleHelp size={18} /></button>
-            <div className="top-avatar">P</div>
+            <div className="top-avatar">S</div>
           </div>
         </header>
 
@@ -107,48 +117,66 @@ export default function SparkWorkspace() {
             </div>
 
             <div className="model-row">
-              <div className="model-wrap">
-                <button className={`model-select ${modelOpen ? "model-selected" : ""}`} onClick={() => setModelOpen(!modelOpen)}>
-                  <span className="model-symbol"><Sparkles size={14} /></span><span className="model-text"><small>YOUR MODEL</small><strong>{model}</strong></span><ChevronDown size={15} />
-                </button>
-                {modelOpen && <div className="model-menu">
-                  <p>MODEL ROUTING</p>
-                  {["Auto · Best available", "Gemini · Google", "Llama · Groq", "Cloudflare · Open models"].map(name => <button key={name} onClick={() => { setModel(name); setModelOpen(false); }}><span className="model-option-dot" />{name}{model === name && <ShieldCheck size={14} />}</button>)}
-                  <small>Provider access and quotas depend on your connected accounts.</small>
-                </div>}
+              <div className="model-select model-static">
+                <span className="model-symbol"><Sparkles size={14} /></span>
+                <span className="model-text"><small>MODEL ROUTING</small><strong>Workspace default</strong></span>
               </div>
-              <span className="routing-note"><Zap size={13} /> Intelligent routing {model.startsWith("Auto") ? "on" : "manual"}</span>
+              <span className="routing-note"><Zap size={13} /> Server-side model configuration</span>
             </div>
+
+            {messages.length > 0 && (
+              <div className="conversation-feed" aria-live="polite">
+                {messages.map(message => (
+                  <article className={`message-row message-${message.role}`} key={message.id}>
+                    <span className="message-role">{message.role === "user" ? "YOU" : "SPARK AI"}</span>
+                    <div className="message-content">
+                      {message.parts.map((part, index) => part.type === "text"
+                        ? <p key={`${message.id}-${index}`}>{part.text}</p>
+                        : null)}
+                    </div>
+                  </article>
+                ))}
+                {status === "submitted" && <div className="message-pending">Spark AI is preparing a response…</div>}
+                {status === "streaming" && <div className="message-pending">Spark AI is responding…</div>}
+              </div>
+            )}
 
             <div className="composer-wrap">
               <div className="composer">
                 <textarea value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }} placeholder="Ask Spark anything. Explore an idea, solve a problem, or build something..." rows={3} aria-label="Message Spark AI" />
                 <div className="composer-footer">
                   <div className="composer-tools">
-                    <button className="tool-button"><Paperclip size={16} /><span>Attach</span></button>
-                    <button className="tool-button"><Globe2 size={16} /><span>Web search</span></button>
-                    <button className="tool-button"><AudioLines size={16} /><span>Voice</span></button>
+                    <button className="tool-button" disabled title="File uploads are being implemented"><Paperclip size={16} /><span>Attach</span></button>
+                    <button className="tool-button" disabled title="Web search is being implemented"><Globe2 size={16} /><span>Web search</span></button>
+                    <button className="tool-button" disabled title="Voice is being implemented"><AudioLines size={16} /><span>Voice</span></button>
                   </div>
-                  <div className="send-group"><span className="enter-hint">↵ to send</span><button className="send-button" onClick={submit} disabled={!prompt.trim()} aria-label="Send message"><ArrowUp size={18} /></button></div>
+                  <div className="send-group">
+                    <span className="enter-hint">{status === "streaming" ? "Generating…" : "↵ to send"}</span>
+                    {status === "streaming"
+                      ? <button className="send-button stop-button" onClick={stop} aria-label="Stop response"><X size={17} /></button>
+                      : <button className="send-button" onClick={submit} disabled={!prompt.trim() || status !== "ready"} aria-label="Send message"><Send size={16} /></button>}
+                  </div>
                 </div>
               </div>
-              {sent && <div className="prototype-notice">This is the design prototype. AI provider connections will be added after visual approval.</div>}
+              {error && <div className="chat-error" role="alert">{error.message || "Spark AI could not complete this request. Check provider configuration and try again."}</div>}
             </div>
 
-            <div className="quick-section">
-              <div className="section-heading"><span>START WITH AN IDEA</span><span className="section-rule" /></div>
-              <div className="prompt-grid">
-                {prompts.map(item => { const Icon = item.icon; return <button className="prompt-card" key={item.title} onClick={() => setPrompt(item.text + ": ")}><span className="prompt-icon"><Icon size={18} /></span><span className="prompt-copy"><strong>{item.title}</strong><small>{item.text}</small></span><ArrowUp size={15} className="prompt-arrow" /></button>; })}
+            {messages.length === 0 && (
+              <div className="quick-section">
+                <div className="section-heading"><span>START WITH AN IDEA</span><span className="section-rule" /></div>
+                <div className="prompt-grid">
+                  {prompts.map(item => { const Icon = item.icon; return <button className="prompt-card" key={item.title} onClick={() => setPrompt(item.text + ": ")}><span className="prompt-icon"><Icon size={18} /></span><span className="prompt-copy"><strong>{item.title}</strong><small>{item.text}</small></span><ArrowUp size={15} className="prompt-arrow" /></button>; })}
+                </div>
               </div>
-            </div>
-            <div className="workspace-foot"><span><ShieldCheck size={13} /> Your workspace. Your control.</span><span>SPARK AI <i>·</i> PREVIEW 0.1</span></div>
+            )}
+            <div className="workspace-foot"><span><Zap size={13} /> Private workspace foundation</span><span>SPARK AI <i>·</i> BUILD 0.2</span></div>
           </div>
         ) : (
           <div className="section-placeholder">
             <div className="placeholder-icon"><Sparkles size={22} /></div>
             <span className="eyebrow">SPARK AI WORKSPACE</span>
             <h1>{active}<span>.</span></h1>
-            <p>This workspace is part of the approved design system. Its detailed interface is next in the design build.</p>
+            <p>This section is scheduled for the next implementation milestone. The approved design direction remains unchanged.</p>
             <button className="back-workspace" onClick={() => setActive("Workspace")}>Return to Workspace <ArrowUp size={15} /></button>
           </div>
         )}
