@@ -255,7 +255,7 @@ Deno.serve(async (request: Request) => {
     }
 
     const raw = await request.text();
-    if (raw.length > 12000) return reply({ error: "Request is too large." }, 413);
+    if (raw.length > (action === "embedding-save" ? 180_000 : 12_000)) return reply({ error: "Request is too large." }, 413);
     let body: Record<string, unknown> = {};
     if (raw) {
       try {
