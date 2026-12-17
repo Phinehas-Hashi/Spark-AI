@@ -131,17 +131,19 @@ Each portal must have independent navigation, layout and server-enforced permiss
 - [x] Server-side active-role checks and recent authentication for privileged operations.
 - [x] Acceptance plan and security checklist: `docs/ADMIN_PORTAL_ACCEPTANCE.md`.
 
-### Account Verification — foundation committed; workflow still in progress
-- [x] Private schema for identity, professional, and institutional verification requests.
-- [x] Evidence metadata and private evidence bucket (PDF/JPEG/PNG, 15 MB limit).
-- [x] Review statuses, one-active-request-per-category constraint, and transition event history.
-- [x] RLS enabled and direct client table grants revoked; service-role-only backend model.
-- [ ] User-facing submission, status, and additional-information flow.
-- [ ] Secure upload/download endpoints with ownership checks, file signature validation, and rate limits.
-- [ ] Administrator review queue, evidence viewer, and decision workflow with recent-auth checks.
-- [ ] Define evidence retention/deletion and incident handling before enabling submissions.
-- [ ] End-to-end tests for user ownership, cross-user denial, and administrator permissions.
-
+### Account Verification — workflow code committed; not live
+- [x] Private schema for identity, professional, and institutional verification requests, evidence metadata, and status events.
+- [x] User Portal verification centre with submission, request history/detail, withdrawal, evidence upload, and additional-information response.
+- [x] Authenticated User API and owner-scoped Edge Function actions.
+- [x] Private signed upload tokens with server-generated paths, request ownership/category checks, size/MIME checks, and post-upload magic-signature verification.
+- [x] Administrator verification queue, filters, request details, evidence viewer via 60-second signed links, and review decisions.
+- [x] Recent-auth checks for privileged review and evidence-view operations; metadata-only audit events.
+- [ ] Define and enforce evidence retention/deletion and orphaned-upload cleanup before enabling submissions.
+- [ ] Implement malware scanning/quarantine policy and rate limits.
+- [ ] Add end-to-end ownership, upload validation, role denial, and status-transition tests.
+- [ ] Deploy the updated Edge Functions only after CI and security review.
+- [ ] Complete manual acceptance on a single preview after all Portal 2 modules are finished.
+- [ ] Do not treat this feature as live or production-ready until all remaining gates pass.
 ### Not yet implemented
 - [ ] Moderation reports and case handling.
 - [ ] Moderation reports and case management.
