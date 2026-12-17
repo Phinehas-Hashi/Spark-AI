@@ -72,7 +72,7 @@ This matrix is the release gate for the Administrator Portal and its associated 
 | VER-04 | Upload over 15 MB or more than eight files | Rejected | Code implemented; E2E pending |
 | VER-05 | Admin opens evidence | Short-lived signed attachment download only; rejected files cannot be downloaded | Code implemented; E2E pending |
 | VER-06 | Unauthorized admin/member opens evidence | Denied | Static review complete; E2E pending |
-| VER-07 | Admin review without recent auth | 401 | Code implemented; E2E pending |
+| VER-07 | Admin list/detail/review/download/scan-clear without recent auth | 401 | Recent-authentication gate added for list/detail and all privileged actions; E2E pending |
 | VER-08 | Retention after final decision | Evidence objects and metadata deleted after 90 days | Worker code implemented; scheduled execution test pending |
 | VER-10 | Manual scan attestation | Evidence defaults to quarantined; recent-auth Administrator must download, scan with trusted antivirus and explicitly attest before clearing; approval is blocked until every file is cleared | Rollback-only SQL test passed for clearance and audit; UI/API E2E pending |
 | VER-11 | Verification review transition | Status, event and audit write are atomic; approval requires sufficient evidence and every file cleared; final decision starts 90-day retention | Rollback-only SQL test passed for in-review, approval, event/audit records and quarantine rejection; no test rows retained |
@@ -82,7 +82,7 @@ This matrix is the release gate for the Administrator Portal and its associated 
 
 | ID | Test | Expected result | Evidence |
 |---|---|---|---|
-| SUP-01 | Member creates ticket | Validated ticket and initial message created | Pending E2E |
+| SUP-01 | Active Standard/Premium member creates ticket | Validated ticket and initial message created; inactive/non-member access returns 403 | Active-membership gate added to all member support actions; E2E pending |
 | SUP-02 | Member guesses another ticket UUID | 404; no other user's ticket or messages | Pending E2E |
 | SUP-03 | Member retrieves ticket messages | Own public messages only; internal messages hidden | Static review complete; E2E pending |
 | SUP-04 | Admin replies publicly | Reply visible to member; ticket moves to waiting_on_user | Pending E2E |
@@ -107,7 +107,7 @@ This matrix is the release gate for the Administrator Portal and its associated 
 - [ ] Latest branch commit passes ESLint.
 - [ ] Latest branch commit passes production build.
 - [ ] Deno check passes for admin, data, retention and knowledge Edge Functions.
-- [ ] GitHub Actions provides actionable step results/logs; current observed jobs fail before step summaries are exposed.
+- [ ] GitHub Actions provides actionable step results/logs; run #723 exposed all 27 steps and passed. Run #724 validates the subsequent recent-authentication hardening.
 - [ ] Static review complete for all changed routes, Edge Functions, migrations and role boundaries.
 - [ ] Only after all above: deploy preview Edge Functions and create one Vercel Portal 2 preview.
 - [ ] Run the manual matrix against that preview with disposable test accounts.
