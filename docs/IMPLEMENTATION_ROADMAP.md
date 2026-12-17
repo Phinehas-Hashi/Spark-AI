@@ -138,9 +138,9 @@ Each portal must have independent navigation, layout and server-enforced permiss
 - [x] Private signed upload tokens with server-generated paths, request ownership/category checks, size/MIME checks, and post-upload magic-signature verification.
 - [x] Administrator verification queue, filters, request details, evidence viewer via 60-second signed links, and review decisions.
 - [x] Recent-auth checks for privileged review and evidence-view operations; metadata-only audit events.
-- [ ] Define and enforce evidence retention/deletion and orphaned-upload cleanup before enabling submissions.
-- [ ] Implement malware scanning/quarantine policy and rate limits.
-- [ ] Add end-to-end ownership, upload validation, role denial, and status-transition tests.
+- [x] Add 90-day evidence retention after final decision/withdrawal and orphaned signed-upload cleanup after 24 hours to the existing daily retention worker (01:30 UTC).
+- [x] Enforce request/upload rate limits: 3 verification requests per 24 hours, 5 signed upload links per hour, 8 files per request.\n- [ ] Implement malware scanning/quarantine policy or record an explicit risk acceptance before production use.
+- [ ] Add end-to-end ownership, upload validation, role denial, retention-worker, and status-transition tests.
 - [ ] Deploy the updated Edge Functions only after CI and security review.
 - [ ] Complete manual acceptance on a single preview after all Portal 2 modules are finished.
 - [ ] Do not treat this feature as live or production-ready until all remaining gates pass.
