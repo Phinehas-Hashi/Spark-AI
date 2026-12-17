@@ -23,7 +23,9 @@ This matrix is the release gate for the Administrator Portal and its associated 
 | AUTH-06 | Active Administrator reads workspace overview and permitted modules | Allowed only for documented admin capabilities | Pending E2E |
 | AUTH-07 | Privileged mutation with stale `auth_time` | 401; fresh identity confirmation required | Pending E2E |
 | AUTH-08 | Client forges UID, role, entitlement, or workspace key | Ignored or rejected; server identity/membership remains authoritative | Pending E2E |
-| AUTH-09 | User signs out and reuses previous session | Firebase session no longer authorizes requests | Pending E2E |
+| AUTH-09 | User signs out, then a previously copied Firebase ID token is replayed | Client sign-out clears local session, but server-side token revocation is not implemented; document replay behavior and keep immediate revocation as an open security decision | Open security limitation |
+
+> **Session revocation limitation:** The Next.js verifier and all Firebase-token-verifying Edge Functions validate signature, issuer, audience and expiry, but do not query Firebase Auth for revoked tokens. Client `signOut()` clears the browser session; it does not immediately invalidate a previously copied ID token. Immediate server-side revocation is not implemented. Do not mark replay-after-sign-out as passed. Before production, either implement and test revocation checking with appropriately protected Firebase Admin credentials, or explicitly accept the residual exposure window bounded by ID-token expiry.
 
 ## Shared Knowledge
 
