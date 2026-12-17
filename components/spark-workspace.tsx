@@ -689,7 +689,7 @@ export default function SparkWorkspace() {
             <div className="placeholder-icon"><Sparkles size={22} /></div>
             <span className="eyebrow">SPARK AI WORKSPACE</span>
             <h1>{active}<span>.</span></h1>
-            <p>This section is scheduled for the next implementation milestone. The approved design direction remains unchanged.</p>
+            <p role="status">This section is not available in the User Portal. Return to Workspace and choose one of the available sections.</p>
             <button className="back-workspace" onClick={() => setActive("Workspace")}>Return to Workspace <ArrowUp size={15} /></button>
           </div>
         )}
