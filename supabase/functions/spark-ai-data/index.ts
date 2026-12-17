@@ -324,17 +324,21 @@ Deno.serve(async(request:Request)=>{
    const allowedScopes=new Set(["workspace.read","workspace.write","knowledge.read","knowledge.write","workflow.read","workflow.write"]);
    if(!/^[a-z][a-z0-9_-]{1,63}$/.test(slug)||!name)return reply({error:"Provide a valid tool slug and name."},400);
    if(!Array.isArray(scopes)||scopes.length>6||scopes.some((s)=>typeof s!=="string"||!allowedScopes.has(s))||new Set(scopes).size!==scopes.length)return reply({error:"One or more permission scopes are not allowlisted."},400);
-   if(!inputSchema||typeof inputSchema!=="object"||Array.isArray(inputSchema)||inputSchema.type!=="object"||inputSchema.additionalProperties!==false||!inputSchema.properties||typeof inputSchema.properties!=="object"||Array.isArray(inputSchema.properties)||Object.keys(inputSchema.properties).length>20)return reply({error:"Use a restricted object input schema with additionalProperties=false and at most 20 fields."},400);
+   if(!inputSchema||typeof inputSchema!=="object"||Array.isArray(inputSchema))return reply({error:"Use a restricted object input schema with additionalProperties=false and at most 20 fields."},400);
+   const schema=inputSchema as Record<string,unknown>;
+   const properties=schema.properties;
+   if(schema.type!=="object"||schema.additionalProperties!==false||!properties||typeof properties!=="object"||Array.isArray(properties)||Object.keys(properties).length>20)return reply({error:"Use a restricted object input schema with additionalProperties=false and at most 20 fields."},400);
    const allowedTypes=new Set(["string","number","integer","boolean"]),allowedFieldKeys=new Set(["type","description","enum","minimum","maximum","minLength","maxLength"]);
-   for(const [key,field] of Object.entries(inputSchema.properties as Record<string,unknown>)){
+   for(const [key,field] of Object.entries(properties as Record<string,unknown>)){
     if(!/^[a-zA-Z][a-zA-Z0-9_]{0,39}$/.test(key)||!field||typeof field!=="object"||Array.isArray(field))return reply({error:"The input schema contains an invalid field."},400);
-    const spec=field as Record<string,unknown>;if(typeof spec.type!=="string"||!allowedTypes.has(spec.type)||Object.keys(spec).some(k=>!allowedFieldKeys.has(k)))return reply({error:"Only simple string, number, integer and boolean fields are supported."},400);
+    const spec=field as Record<string,unknown>;if(typeof spec.type!=="string"||!allowedTypes.has(spec.type)||Object.keys(spec).some((k:string)=>!allowedFieldKeys.has(k)))return reply({error:"Only simple string, number, integer and boolean fields are supported."},400);
     if(spec.description!==undefined&&(typeof spec.description!=="string"||spec.description.length>240))return reply({error:"A field description is too long."},400);
     if(spec.enum!==undefined&&(!Array.isArray(spec.enum)||spec.enum.length>20||spec.enum.some(v=>!["string","number","boolean"].includes(typeof v))))return reply({error:"A field enum is invalid."},400);
    }
-   if(inputSchema.required!==undefined&&(!Array.isArray(inputSchema.required)||inputSchema.required.some((k)=>typeof k!=="string"||!(k in inputSchema.properties))))return reply({error:"Required fields must match declared input properties."},400);
-   if(JSON.stringify(inputSchema).length>12000)return reply({error:"The input schema is too large."},413);
-   const cleanSchema={type:"object",properties:inputSchema.properties,required:Array.isArray(inputSchema.required)?inputSchema.required:[],additionalProperties:false};
+   const required=schema.required;
+   if(required!==undefined&&(!Array.isArray(required)||required.some((k:unknown)=>typeof k!=="string"||!(k in properties))))return reply({error:"Required fields must match declared input properties."},400);
+   if(JSON.stringify(schema).length>12000)return reply({error:"The input schema is too large."},413);
+   const cleanSchema={type:"object",properties,required:Array.isArray(required)?required:[],additionalProperties:false};
    const {data,error}=await db.from("tool_definitions").insert({owner_uid:uid,slug,name,description,input_schema:cleanSchema,permission_scopes:scopes,enabled:false,requires_approval:true,execution_kind:"manual"}).select("id,slug,name,description,input_schema,permission_scopes,enabled,requires_approval,execution_kind,created_at,updated_at").single();
    if(error){if(error.code==="23505")return reply({error:"A tool with this slug already exists."},409);throw error;}return reply({tool:data,executionEnabled:false},201);
   }
