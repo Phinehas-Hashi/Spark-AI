@@ -2,38 +2,73 @@
 
 Spark AI is the independent AI workspace for Spark Stack International Tech Firm.
 
-## Current implementation
+## Product architecture
+
+Spark AI is being built as three separate portals over shared identity, data and AI services:
+
+1. **User Portal** — the public product for Standard and Premium users.
+2. **Administrator Portal** — private operational management; deferred until User Portal acceptance.
+3. **Founder Portal** — private executive governance; deferred until User Portal acceptance.
+
+The current development priority is Portal 1 only. Administrator and Founder controls must not appear in the User Portal.
+
+## User Portal
+
 - Next.js 15 App Router, React 19 and TypeScript.
-- Approved charcoal, gold and violet workspace design.
-- Streaming chat UI powered by the Vercel AI SDK.
-- Server-side AI Gateway model configuration.
-- Chat endpoint remains disabled until authentication and access controls are implemented.
+- Approved charcoal, gold and violet design system.
+- Authenticated chat workspace with persistent owner-scoped conversations.
+- Five free-model catalogue entries with live zero-price checks and server-side model allowlisting.
+- AI Studio task starters and private workflow drafts.
+- User-owned agent drafts and templates; execution remains disabled.
+- Private Knowledge Base with document retrieval, OCR, download, deletion and retention.
+- Conversation history with search, rename, archive, restore, export and permanent deletion.
+- Daily/monthly quotas, usage and per-model request summaries.
+- Profile, personalization, default-model and privacy settings.
+
+## Model and provider policy
+
+The current catalogue contains:
+- `nvidia/nemotron-3.5-lightning-free`
+- `recursive/flint-v1.1`
+- `reflection/beam-contributor`
+- `stealth/glyph-cluster`
+- `subquadratic/subq-savant-1.4`
+
+All five currently appear with zero input and output price in the Vercel AI Gateway catalogue. Zero price is not a privacy guarantee. None currently advertises both zero-data-retention and no-training protection. Do not submit sensitive or confidential information.
+
+Paid models and paid fallbacks remain blocked. Chat remains disabled until both the environment gate and database control are explicitly enabled after readiness approval. No provider request should occur while either gate is closed.
 
 ## Stack
+
 - Next.js 15 App Router
 - React 19
 - TypeScript
 - Vercel AI SDK 7
 - Vercel AI Gateway
+- Firebase Authentication
+- Isolated Spark AI Supabase project
 - Custom CSS design system and Lucide icons
 
 ## Local setup
+
 ```bash
 npm install
 cp .env.example .env.local
 npm run dev
 ```
 
-Configure `AI_GATEWAY_API_KEY` and `SPARK_AI_DEFAULT_MODEL` for local provider testing. On Vercel, AI Gateway can use the deployment's OIDC integration where configured.
-
-**Security gate:** Keep `SPARK_AI_CHAT_ENABLED=false` until the authentication and authorization milestone is complete. Do not enable public chat on an unauthenticated deployment.
+Configure server-side credentials only in local environment variables or the approved deployment environment. Never commit secrets or paste them into chat.
 
 ## Quality checks
+
 ```bash
 npm run typecheck
 npm run lint
 npm run build
 ```
 
-## Implementation roadmap
-See [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md).
+## Deployment gate
+
+No preview deployment until the complete User Portal acceptance checklist passes. No merge to `main`, production deployment, provider activation or Academy project changes without explicit approval.
+
+See [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) and [docs/USER_PORTAL_ACCEPTANCE.md](docs/USER_PORTAL_ACCEPTANCE.md).
