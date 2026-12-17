@@ -100,7 +100,7 @@ async function extractText(bytes: Uint8Array, mime: string, ocrPages: Array<{ pa
       for (let pageNo = 1; pageNo <= pdf.numPages; pageNo++) {
         const page = await pdf.getPage(pageNo);
         const content = await page.getTextContent();
-        const text = cleanText(content.items.map((item: { str?: string }) => item.str ?? "").join(" "));
+        const text = cleanText(content.items.map((item) => ("str" in item ? item.str : "")).join(" "));
         if (text) {
           pages.push({ text, page: pageNo });
           if (text.length >= 20) selectablePages.add(pageNo);
@@ -123,7 +123,9 @@ async function extractText(bytes: Uint8Array, mime: string, ocrPages: Array<{ pa
   }
   if (ocrPages.length) throw new Error("OCR text is only accepted for PDF files.");
   if (mime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
-    const result = await mammoth.extractRawText({ arrayBuffer: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) });
+    const arrayBuffer = new ArrayBuffer(bytes.byteLength);
+    new Uint8Array(arrayBuffer).set(bytes);
+    const result = await mammoth.extractRawText({ arrayBuffer });
     const text = cleanText(result.value ?? "");
     return text ? [{ text, page: null as number | null }] : [];
   }
