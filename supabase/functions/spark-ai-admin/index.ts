@@ -126,14 +126,10 @@ Deno.serve(async(req:Request)=>{
    if(!["in_review","escalated_to_founder","resolved","dismissed"].includes(status))return reply({error:"Choose a valid moderation action."},400);
    if(note.length<5)return reply({error:"Add a short internal rationale (at least five characters)."},400);
    if(["resolved","dismissed"].includes(report.status))return reply({error:"This report is already closed."},409);
-   const eventType=status==="in_review"?"review_started":status==="escalated_to_founder"?"escalated":status;
-   const now=new Date().toISOString();
-   const closed=["resolved","dismissed"].includes(status);const submittedExpiry=report.retention_expires_at?new Date(report.retention_expires_at).getTime():Date.now()+180*24*60*60*1000;const retentionExpiry=closed?new Date(Math.min(submittedExpiry,Date.now()+90*24*60*60*1000)).toISOString():undefined;const {data:updated,error:ue}=await db.from("moderation_reports").update({status,updated_at:now,closed_at:closed?now:null,retention_expires_at:retentionExpiry}).eq("workspace_key","spark-ai").eq("id",reportId).select("id,status,updated_at,closed_at,retention_expires_at").single();
-   if(ue)throw ue;
-   const {error:ev}=await db.from("moderation_report_events").insert({workspace_key:"spark-ai",report_id:reportId,actor_uid:uid,actor_role:"admin",event_type:eventType,from_status:report.status,to_status:status,note});
-   if(ev)throw ev;
-   const {error:ae}=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,target_uid:report.reporter_uid,action:"moderation_report_status_changed",metadata:{report_id:reportId,status}});
-   if(ae)throw ae;return reply({report:updated});
+   const {data:updated,error:ue}=await db.rpc("update_moderation_report_status",{p_actor_uid:uid,p_report_id:reportId,p_status:status,p_note:note});
+   if(ue){if(ue.message?.includes("moderation_report_closed"))return reply({error:"This report is already closed."},409);if(ue.message?.includes("moderation_report_not_found"))return reply({error:"Report not found."},404);if(ue.message?.includes("invalid_moderation_transition"))return reply({error:"Choose a valid moderation action and rationale."},400);throw ue;}
+   const result=Array.isArray(updated)?updated[0]:updated;
+   return reply({report:result});
   }
   if(action==="list_support_tickets"){
    const status=typeof body.status==="string"?body.status:"";
