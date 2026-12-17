@@ -10,6 +10,7 @@ The Administrator Portal is implemented on `design/spark-ai-workspace`. This doc
 - Invitations: create in-app invitations for standard members; revoke only pending invitations created by the signed-in administrator.
 - Usage: aggregate and per-member request/input-token/output-token counts. Prompt and conversation contents are not returned.
 - Subscription Support: read-only account entitlement view for active standard members. Shows the stored plan and AI entitlement; does not expose payment credentials or permit plan changes.
+- Support Tickets: member-submitted tickets, status filtering, ticket details, public replies, and status updates. Internal notes are not exposed in the UI.
 - Service Status: read-only database, identity, AI gate, and email-delivery signals.
 - Permissions: explicit display of Administrator authority boundaries.
 
@@ -45,6 +46,18 @@ The Administrator Portal is implemented on `design/spark-ai-workspace`. This doc
 - [ ] No prompts, messages, document contents, or memory contents are included.
 - [ ] Empty usage data is rendered as zero without fabricated activity.
 
+### Support Tickets
+- [ ] Standard/Premium user can submit a ticket with validated subject, category, and message.
+- [ ] User can list only their own tickets and retrieve only their own non-internal messages.
+- [ ] User can reply only to their own ticket; closed tickets reject further replies.
+- [ ] Administrator can list and filter workspace tickets after server-side active-role verification.
+- [ ] Administrator can view ticket messages and member identity fields needed for support, but not private chat, memory, or Knowledge Base content.
+- [ ] Administrator replies are visible to the member and move the ticket to waiting_on_user.
+- [ ] Administrator can update ticket status only to the defined workflow states.
+- [ ] Privileged ticket replies and status changes require recent identity authentication.
+- [ ] Ticket actions create metadata-only audit events; message bodies are not copied into the audit log.
+- [ ] Closed tickets cannot receive user replies; admin must reopen before public response.
+
 ### Subscription Support
 - [ ] Only active standard-member entitlement records are displayed.
 - [ ] Missing entitlement records display as unknown, not as a fabricated Free plan.
@@ -65,7 +78,8 @@ The Administrator Portal is implemented on `design/spark-ai-workspace`. This doc
 - [ ] Client-supplied role, UID, plan, quota, or permission values cannot elevate access.
 - [ ] Administrator cannot access Founder audit records, provider credentials, model policy, quotas, emergency controls, or ownership workflows.
 - [ ] Supabase private-schema tables remain inaccessible to `anon` and `authenticated` roles.
-- [ ] Deno type-check, Next.js type-check, lint, and production build pass on the final branch commit.
+- [ ] Deno type-check for both changed Edge Functions, Next.js type-check, lint, and production build pass on the final branch commit.
+- [ ] User Portal Support Center is manually tested after its addition; the earlier Portal 1 acceptance does not cover this new feature.
 - [ ] Preview Edge Function deployment and one Vercel preview are performed only after the full Portal 2 implementation and static review are complete.
 - [ ] Manual acceptance tests pass on that single preview before Portal 2 is marked accepted.
 
