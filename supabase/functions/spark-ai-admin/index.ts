@@ -145,21 +145,18 @@ Deno.serve(async(req:Request)=>{
   if(action==="reply_support_ticket"){
    const ticketId=typeof body.ticketId==="string"?body.ticketId:"",message=typeof body.message==="string"?body.message.trim():"",internal=body.internal===true;
    if(!/^[0-9a-f-]{36}$/i.test(ticketId)||message.length<1||message.length>10000)return reply({error:"Provide a valid ticket and message (up to 10,000 characters)."},400);
-   const {data:ticket,error:te}=await db.from("support_tickets").select("id,owner_uid,status").eq("id",ticketId).eq("workspace_key","spark-ai").maybeSingle();
-   if(te)throw te;if(!ticket)return reply({error:"Support ticket not found."},404);if(ticket.status==="closed"&&!internal)return reply({error:"Reopen the ticket before sending a public reply."},409);
-   const {error:me}=await db.from("support_ticket_messages").insert({ticket_id:ticketId,owner_uid:ticket.owner_uid,author_uid:uid,author_role:founder?"founder":"admin",body:message,is_internal:internal});
-   if(me)throw me;
-   if(!internal){const {error:ue}=await db.from("support_tickets").update({status:"waiting_on_user",updated_at:new Date().toISOString(),last_message_at:new Date().toISOString()}).eq("id",ticketId).eq("workspace_key","spark-ai");if(ue)throw ue;}
-   const {error:ae}=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,target_uid:ticket.owner_uid,action:internal?"support_ticket_internal_note_added":"support_ticket_replied",metadata:{ticket_id:ticketId}});
-   if(ae)throw ae;return reply({sent:true,internal});
+   const {data:rows,error}=await db.rpc("admin_reply_support_ticket_atomic",{p_actor_uid:uid,p_actor_role:founder?"founder":"admin",p_ticket_id:ticketId,p_message:message,p_internal:internal});
+   if(error){if(error.message?.includes("support_ticket_not_found"))return reply({error:"Support ticket not found."},404);if(error.message?.includes("support_ticket_closed"))return reply({error:"Reopen the ticket before sending a public reply."},409);if(error.message?.includes("invalid_support_admin_reply"))return reply({error:"Provide a valid support reply."},400);throw error;}
+   const result=Array.isArray(rows)?rows[0]:rows;if(!result)return reply({error:"Support reply could not be saved."},500);
+   return reply({sent:true,internal:result.internal,ticket:{id:result.id,status:result.status,updated_at:result.updated_at}});
   }
   if(action==="set_support_ticket_status"){
    const ticketId=typeof body.ticketId==="string"?body.ticketId:"",status=typeof body.status==="string"?body.status:"";
    if(!/^[0-9a-f-]{36}$/i.test(ticketId)||!["open","in_progress","waiting_on_user","resolved","closed"].includes(status))return reply({error:"Provide a valid ticket and status."},400);
-   const {data:updated,error}=await db.from("support_tickets").update({status,updated_at:new Date().toISOString()}).eq("id",ticketId).eq("workspace_key","spark-ai").select("id,status,updated_at").maybeSingle();
-   if(error)throw error;if(!updated)return reply({error:"Support ticket not found."},404);
-   const {error:ae}=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,action:"support_ticket_status_changed",metadata:{ticket_id:ticketId,status}});
-   if(ae)throw ae;return reply({ticket:updated});
+   const {data:rows,error}=await db.rpc("set_support_ticket_status_atomic",{p_actor_uid:uid,p_ticket_id:ticketId,p_status:status});
+   if(error){if(error.message?.includes("support_ticket_not_found"))return reply({error:"Support ticket not found."},404);if(error.message?.includes("invalid_support_status"))return reply({error:"Provide a valid ticket status."},400);throw error;}
+   const ticket=Array.isArray(rows)?rows[0]:rows;if(!ticket)return reply({error:"Support ticket status could not be updated."},500);
+   return reply({ticket});
   }
 
   if(action==="list_verification_requests"){
