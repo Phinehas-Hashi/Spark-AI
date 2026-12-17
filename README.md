@@ -10,7 +10,7 @@ Spark AI is being built as three separate portals over shared identity, data and
 2. **Administrator Portal** — private operational management; deferred until User Portal acceptance.
 3. **Founder Portal** — private executive governance; deferred until User Portal acceptance.
 
-The current development priority is Portal 1 only. Administrator and Founder controls must not appear in the User Portal.
+The current development priority is Portal 1 only. The User Portal is the root experience at `/`; privileged accounts are redirected to the separate `/private-access` gate and cannot enter the User Portal. Administrator and Founder portal pages remain deferred until Portal 1 is accepted. Administrator and Founder controls must not appear in the User Portal.
 
 ## User Portal
 
