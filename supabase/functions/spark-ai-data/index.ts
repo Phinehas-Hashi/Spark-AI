@@ -25,11 +25,17 @@ Deno.serve(async(request:Request)=>{
  if(secret.startsWith("sb_secret_"))clientOptions.global={headers:{Authorization:""}};
  const db=createClient(url,secret,clientOptions as Parameters<typeof createClient>[2]);
  const action=typeof body.action==="string"?body.action:"";
- const userPortalActions=new Set(["list_support_tickets","get_support_ticket","create_support_ticket","reply_support_ticket","list_my_moderation_reports","get_my_moderation_report","create_moderation_report","list_verification_requests","get_verification_request","create_verification_request","create_verification_upload","confirm_verification_upload","withdraw_verification_request","resubmit_verification_request","get_settings","save_settings","save_preferences","list_conversations","create_conversation","get_conversation","archive_conversation","delete_conversation","restore_conversation","rename_conversation","list_saved_items","save_saved_item","update_saved_item","delete_saved_item","get_user_memory","set_user_memory_enabled","save_user_memory","delete_user_memory","clear_user_memory","get_model_policy","get_chat_status","prepare_chat","complete_chat","release_chat","save_assistant","list_workflows","save_workflow","list_workflow_versions","list_agents","save_agent"]);
+ const userPortalActions=new Set(["list_shared_knowledge","list_support_tickets","get_support_ticket","create_support_ticket","reply_support_ticket","list_my_moderation_reports","get_my_moderation_report","create_moderation_report","list_verification_requests","get_verification_request","create_verification_request","create_verification_upload","confirm_verification_upload","withdraw_verification_request","resubmit_verification_request","get_settings","save_settings","save_preferences","list_conversations","create_conversation","get_conversation","archive_conversation","delete_conversation","restore_conversation","rename_conversation","list_saved_items","save_saved_item","update_saved_item","delete_saved_item","get_user_memory","set_user_memory_enabled","save_user_memory","delete_user_memory","clear_user_memory","get_model_policy","get_chat_status","prepare_chat","complete_chat","release_chat","save_assistant","list_workflows","save_workflow","list_workflow_versions","list_agents","save_agent"]);
  if(userPortalActions.has(action)){
   const {data:portalMember,error:portalMemberError}=await db.from("workspace_members").select("role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();
   if(portalMemberError)return reply({error:"User Portal membership could not be verified."},503);
   if(portalMember?.role==="founder"||portalMember?.role==="admin")return reply({error:"This account must use its dedicated private portal. User Portal access is restricted to Standard and Premium accounts."},403);
+  if(action==="list_shared_knowledge"){
+   if(!portalMember||portalMember.role!=="member"||portalMember.status!=="active")return reply({error:"An active Standard or Premium workspace membership is required."},403);
+   const {data:resources,error}=await db.from("shared_knowledge_resources").select("id,title,summary,category,tags,published_at,updated_at").eq("workspace_key","spark-ai").eq("status","published").order("published_at",{ascending:false}).limit(100);
+   if(error)throw error;
+   return reply({resources:resources??[]});
+  }
 
  const moderationActions=new Set(["list_my_moderation_reports","get_my_moderation_report","create_moderation_report"]);
  if(moderationActions.has(action)){
