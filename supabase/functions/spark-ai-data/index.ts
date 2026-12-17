@@ -200,7 +200,7 @@ Deno.serve(async(request:Request)=>{
    if(ce)throw ce;if(!conversation)return reply({error:"Conversation not found."},404);
    const {data:history,error:he}=await db.from("messages").select("role,content").eq("conversation_id",id).eq("owner_uid",uid).order("created_at",{ascending:false}).limit(20);
    if(he)throw he;
-   const historyRows=(history??[]).reverse(),estimated=Math.ceil((message.length+historyRows.reduce((n,r)=>n+r.content.length,0)+260)/4);
+   const historyRows=(history??[]).reverse(),contextCharacters=Number.isFinite(body.contextCharacters)?Math.min(20000,Math.max(0,Math.floor(Number(body.contextCharacters)))):0,estimated=Math.ceil((message.length+historyRows.reduce((n,r)=>n+r.content.length,0)+contextCharacters+260)/4);
    const {data:reservation,error:re}=await db.rpc("reserve_chat_quota",{p_owner_uid:uid,p_estimated_input_tokens:estimated,p_environment_enabled:body.environmentEnabled===true});
    if(re)throw re;
    if(!reservation?.allowed){
