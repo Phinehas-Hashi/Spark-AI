@@ -16,7 +16,7 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import type { LucideIcon } from "lucide-react";
 import {
-  Activity, ArrowUp, Bot, BrainCircuit, ChevronRight,
+  Activity, ArrowUp, Bot, BookOpen, BrainCircuit, ChevronRight,
   Code2, FileText, FolderOpen, Globe2, History, Layers3, Menu, MessageSquare,
   Paperclip, Plus, Send, Settings2, Sparkles, WandSparkles, LogOut, UserRound,
   X, Zap
