@@ -8,6 +8,30 @@
 - Supabase service-role credentials remain inside Edge Function runtimes; direct client grants to anon and authenticated are revoked.
 - Academy production project jiqejvhvebuadxojpxpg is not changed or deleted; its legacy Spark AI tables are retained as a rollback copy.
 - No merge to main or production deployment without explicit approval.
+- Portal architecture: three independent experiences over shared identity and backend services. Portal 1 is the public User Portal; Administrator and Founder portals remain separate private products.
+- Implementation order: complete and accept Portal 1 before starting either privileged portal. Do not deploy a Vercel preview until Portal 1's full acceptance checklist passes.
+- The user-facing workspace must not expose administrator, Founder, provider-secret, platform-governance or operational-control screens.
+- No preview deployment, production deployment, merge to main, or chat activation before explicit approval.
+
+
+## Portal 1 — User Portal completion gate
+- [x] Separate user navigation from administrator and Founder controls.
+- [x] Restore the five free model IDs in the model registry and user settings.
+- [x] Verify current zero input/output pricing against the live AI Gateway catalogue.
+- [x] Pass the selected model from the user interface through server-side allowlisting.
+- [x] Keep chat disabled unless both the environment gate and database control permit it.
+- [x] Add a server-verified chat availability state.
+- [x] Add local PDF/TXT/Markdown/CSV attachment extraction with file, page and text limits.
+- [x] Add AI Studio task starters and private workflow drafts with version history.
+- [x] Add user-owned agent drafts and starter templates; execution remains disabled.
+- [x] Add active/archived history, rename, restore, export and permanent deletion controls.
+- [x] Add quota, daily/monthly usage and user privacy shortcuts.
+- [ ] Finish full User Portal screen-by-screen review, including all empty/loading/error states.
+- [ ] Run lint, typecheck, build, accessibility, mobile and ownership-isolation tests.
+- [ ] Verify every visible control and every user-facing route.
+- [ ] Complete desktop and Android screenshot comparison against the approved design.
+- [ ] Only after every item passes, deploy the first preview for User Portal acceptance.
+- [ ] Do not begin Administrator or Founder portal implementation until Portal 1 is accepted.
 
 ## Milestone 1 — Identity and persistent conversations
 - [x] Firebase email/password and Google sign-in UI.
@@ -21,9 +45,10 @@
 - [ ] Test sign-in, history, persistence and ownership isolation.
 
 ## Milestone 2 — Model Hub and usage
-- [ ] Discover model availability from live gateway metadata.
-- [ ] Add manual model selection and automatic routing.
-- [ ] Track tokens, latency, errors and cost; enforce per-user and global limits.
+- [x] Discover the five approved free model IDs from live gateway metadata and verify zero listed input/output prices.
+- [x] Add manual model selection and server-side model allowlisting.
+- [x] Enforce per-user quotas and global request/token safety caps.
+- [ ] Add per-model usage, latency and error analytics; automatic routing remains a later, explicitly approved capability.
 
 ## Milestone 3 — Knowledge Base
 - [x] Dedicated isolated Supabase project and private Storage bucket.
@@ -41,18 +66,18 @@
 
 ## Milestone 5 — AI Studio and Agents
 - [x] Create isolated server-only data schema for workflows, agents, tools, runs, approvals, execution events and evaluations.
-- [ ] Prompt and workflow builder UI with draft/version management.
+- [x] Prompt and workflow builder UI with draft/version management.
 - [ ] Typed tools with explicit permission scopes and default-deny registration.
 - [ ] Human approval for consequential actions before execution.
 - [ ] Execution history, cancellation and event timeline.
 - [ ] Evaluation case builder and repeatable evaluation runs.
 - [ ] Safe sandboxing and tool-level authorization tests.
-- [ ] Implement authenticated owner-scoped server APIs and preview verification.
+- [x] Implement authenticated owner-scoped draft APIs; preview verification remains blocked until Portal 1 acceptance.
 
 ## Milestone 6 — Administration and release
 - [ ] Provider configuration and secret status.
 - [ ] User, usage, cost and error dashboards.
-- [ ] Privacy, export, retention and deletion controls.
+- [x] User conversation archive, restore, export and permanent deletion controls; Knowledge Base download, deletion and retention enforcement.
 - [ ] Security, accessibility, mobile and load acceptance tests.
 - [ ] Release preparation; no production promotion without approval.
 
