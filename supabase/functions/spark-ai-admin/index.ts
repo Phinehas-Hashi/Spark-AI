@@ -17,7 +17,7 @@ Deno.serve(async(req:Request)=>{
  const db=createClient(url,secret,opts as Parameters<typeof createClient>[2]);
  let body:Record<string,unknown>;try{const raw=await req.text();if(raw.length>12000)return reply({error:"Request too large."},413);body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return reply({error:"Invalid request."},400)}catch{return reply({error:"Invalid JSON request."},400)}
  const action=typeof body.action==="string"?body.action:"";
- const freshAuthActions=["reply_support_ticket","set_support_ticket_status","review_verification_request","create_verification_download","create_invitation","revoke_invitation","revoke_own_invitation","set_member_status","change_member_role","remove_member","list_audit","set_platform_controls","request_ownership_transfer","respond_ownership_transfer"];
+ const freshAuthActions=["reply_support_ticket","set_support_ticket_status","review_verification_request","create_verification_download","update_moderation_report","add_moderation_internal_note","create_invitation","revoke_invitation","revoke_own_invitation","set_member_status","change_member_role","remove_member","list_audit","set_platform_controls","request_ownership_transfer","respond_ownership_transfer"];
  const authTime=typeof claims.auth_time==="number"?claims.auth_time:0;
  if(freshAuthActions.includes(action)&&(!authTime||Date.now()/1000-authTime>1800))return reply({error:"Confirm your identity again through the private access page before this privileged operation."},401);
  try{
@@ -36,6 +36,53 @@ Deno.serve(async(req:Request)=>{
    return reply({accepted:true,member:data.member});
   }
   if(!active||(!founder&&!admin))return reply({error:"Workspace administration access is required."},403);
+
+  if(action==="list_moderation_reports"){
+   if(!admin)return reply({error:"Administrator moderation access is required."},403);
+   const status=typeof body.status==="string"?body.status:"";
+   if(status&&!["submitted","in_review","needs_information","escalated_to_founder","resolved","dismissed"].includes(status))return reply({error:"Invalid moderation status filter."},400);
+   let query=db.from("moderation_reports").select("id,reporter_uid,category,source_type,source_label,description,status,created_at,updated_at").eq("workspace_key","spark-ai").order("created_at",{ascending:true}).limit(100);
+   if(status)query=query.eq("status",status);
+   const {data:reports,error}=await query;if(error)throw error;
+   const uids=[...new Set((reports??[]).map(x=>x.reporter_uid))];let members:unknown[]=[];
+   if(uids.length){const {data,error:me}=await db.from("workspace_members").select("member_uid,email,display_name,role,status").eq("workspace_key","spark-ai").in("member_uid",uids);if(me)throw me;members=data??[];}
+   return reply({reports:(reports??[]).map(x=>({...x,member:(members as Array<{member_uid:string}>).find(m=>m.member_uid===x.reporter_uid)??null}))});
+  }
+  if(action==="get_moderation_report"){
+   if(!admin)return reply({error:"Administrator moderation access is required."},403);
+   const reportId=typeof body.reportId==="string"?body.reportId:"";if(!/^[0-9a-f-]{36}$/i.test(reportId))return reply({error:"Invalid report."},400);
+   const {data:report,error:re}=await db.from("moderation_reports").select("id,reporter_uid,category,source_type,source_label,reported_excerpt,description,status,created_at,updated_at").eq("workspace_key","spark-ai").eq("id",reportId).maybeSingle();
+   if(re)throw re;if(!report)return reply({error:"Report not found."},404);
+   const [{data:member,error:me},{data:events,error:ee}]=await Promise.all([
+    db.from("workspace_members").select("member_uid,email,display_name,role,status").eq("workspace_key","spark-ai").eq("member_uid",report.reporter_uid).maybeSingle(),
+    db.from("moderation_report_events").select("id,actor_role,event_type,from_status,to_status,note,created_at").eq("workspace_key","spark-ai").eq("report_id",reportId).order("created_at",{ascending:true}).limit(100)
+   ]);
+   if(me)throw me;if(ee)throw ee;return reply({report,member,events:events??[]});
+  }
+  if(action==="update_moderation_report"||action==="add_moderation_internal_note"){
+   if(!admin)return reply({error:"Administrator moderation access is required."},403);
+   const reportId=typeof body.reportId==="string"?body.reportId:"",note=typeof body.note==="string"?body.note.trim():"";
+   if(!/^[0-9a-f-]{36}$/i.test(reportId)||note.length>2000)return reply({error:"Provide a valid report and note."},400);
+   const {data:report,error:re}=await db.from("moderation_reports").select("id,reporter_uid,status").eq("workspace_key","spark-ai").eq("id",reportId).maybeSingle();
+   if(re)throw re;if(!report)return reply({error:"Report not found."},404);
+   if(action==="add_moderation_internal_note"){
+    if(note.length<1)return reply({error:"An internal note is required."},400);
+    const {error}=await db.from("moderation_report_events").insert({workspace_key:"spark-ai",report_id:reportId,actor_uid:uid,actor_role:"admin",event_type:"internal_note",note});
+    if(error)throw error;return reply({saved:true});
+   }
+   const status=typeof body.status==="string"?body.status:"";
+   if(!["in_review","needs_information","escalated_to_founder","resolved","dismissed"].includes(status))return reply({error:"Choose a valid moderation action."},400);
+   if(note.length<5)return reply({error:"Add a short internal rationale (at least five characters)."},400);
+   if(["resolved","dismissed"].includes(report.status))return reply({error:"This report is already closed."},409);
+   const eventType=status==="in_review"?"review_started":status==="needs_information"?"information_requested":status==="escalated_to_founder"?"escalated":status;
+   const now=new Date().toISOString();
+   const {data:updated,error:ue}=await db.from("moderation_reports").update({status,updated_at:now,closed_at:["resolved","dismissed"].includes(status)?now:null}).eq("workspace_key","spark-ai").eq("id",reportId).select("id,status,updated_at,closed_at").single();
+   if(ue)throw ue;
+   const {error:ev}=await db.from("moderation_report_events").insert({workspace_key:"spark-ai",report_id:reportId,actor_uid:uid,actor_role:"admin",event_type:eventType,from_status:report.status,to_status:status,note});
+   if(ev)throw ev;
+   const {error:ae}=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,target_uid:report.reporter_uid,action:"moderation_report_status_changed",metadata:{report_id:reportId,status}});
+   if(ae)throw ae;return reply({report:updated});
+  }
   if(action==="list_support_tickets"){
    const status=typeof body.status==="string"?body.status:"";
    if(status&&!["open","in_progress","waiting_on_user","resolved","closed"].includes(status))return reply({error:"Invalid ticket status filter."},400);
