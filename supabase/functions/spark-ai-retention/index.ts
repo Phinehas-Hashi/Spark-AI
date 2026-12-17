@@ -165,6 +165,11 @@ Deno.serve(async (request: Request) => {
             .eq("request_id", verification.id)
             .eq("owner_uid", verification.owner_uid);
           if (deleteError) throw deleteError;
+          const { error: intentDeleteError } = await client.from("verification_upload_intents")
+            .delete()
+            .eq("request_id", verification.id)
+            .eq("owner_uid", verification.owner_uid);
+          if (intentDeleteError) throw intentDeleteError;
           for (const item of evidence) {
             const { error: auditError } = await client.from("verification_retention_audit").insert({
               request_id: verification.id,
