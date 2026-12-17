@@ -67,7 +67,8 @@ Deno.serve(async(req:Request)=>{
     const activeUids=new Set((members??[]).filter(x=>x.status==="active").map(x=>x.member_uid));
     const usage=(usageRows.data??[]).filter(x=>activeUids.has(x.owner_uid));
     const sum=(rows:typeof usage)=>rows.reduce((a,x)=>({requests:a.requests+Number(x.request_count||0),inputTokens:a.inputTokens+Number(x.input_tokens||0),outputTokens:a.outputTokens+Number(x.output_tokens||0)}),{requests:0,inputTokens:0,outputTokens:0});
-    const chatGate=controlResult.data?.chat_enabled_override??(Deno.env.get("SPARK_AI_CHAT_ENABLED")==="true");\n    const aiExecution=chatGate&&controlResult.data?.emergency_lockdown!==true?"enabled":"disabled";\n    adminOverview={last30Days:sum(usage),memberUsage:(members??[]).map(x=>({memberUid:x.member_uid,email:x.email,role:x.role,status:x.status,...sum(usage.filter(u=>u.owner_uid===x.member_uid))})),serviceStatus:{identity:"operational",database:"operational",aiExecution,emailDelivery:"not_configured",providerCallsWhileDisabled:false}};
+    const chatGate=controlResult.data?.chat_enabled_override??(Deno.env.get("SPARK_AI_CHAT_ENABLED")==="true");
+    const aiExecution=chatGate&&controlResult.data?.emergency_lockdown!==true?"enabled":"disabled";\n    adminOverview={last30Days:sum(usage),memberUsage:(members??[]).map(x=>({memberUid:x.member_uid,email:x.email,role:x.role,status:x.status,...sum(usage.filter(u=>u.owner_uid===x.member_uid))})),serviceStatus:{identity:"operational",database:"operational",aiExecution,emailDelivery:"not_configured",providerCallsWhileDisabled:false}};
    }
    return reply({member:{email:m.email,role:m.role,status:m.status},members:members??[],invitations,platformOverview,platformControls,ownershipRequests,providerConnections,adminOverview,permissions:{invite:founder,manageMembers:founder,viewAudit:founder}});
   }
