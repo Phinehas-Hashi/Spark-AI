@@ -401,8 +401,8 @@ export default function SparkWorkspace() {
               <div className="welcome-orb"><div className="orb-core"><Bot size={25} /></div><span className="orb-ring ring-one" /><span className="orb-ring ring-two" /></div>
             </div>
             <div className="hero-copy">
-              <h1>Think beyond<span>.</span></h1>
-              <p>One workspace. Many minds. What will you create today?</p>
+              <h1>Welcome to Spark AI<span>.</span></h1>
+              <p>Your space to learn, think, build and create. What would you like to work on today?</p>
             </div>
 
             <div className="model-row">
