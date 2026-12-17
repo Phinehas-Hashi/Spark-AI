@@ -64,30 +64,21 @@ Deno.serve(async(req:Request)=>{
    const tags=Array.isArray(body.tags)?body.tags.filter((x):x is string=>typeof x==="string").map(x=>x.trim().toLowerCase()).filter(Boolean).slice(0,12):[];
    const categories=["getting_started","account_and_security","models_and_usage","workspace_features","policies_and_safety","troubleshooting","announcements","other"];
    if((id&&!/^[0-9a-f-]{36}$/i.test(id))||title.length<3||title.length>180||summary.length>500||!categories.includes(category)||content.length<1||content.length>100000||tags.some(x=>x.length>32))return reply({error:"Check the title, summary, category, tags and content limits."},400);
-   const values={title,summary,category,content_markdown:content,tags,status:"draft",updated_by:uid,updated_at:new Date().toISOString()};
-   let resource;
-   if(id){
-    const {data,error}=await db.from("shared_knowledge_resources").update(values).eq("workspace_key","spark-ai").eq("id",id).select("id,title,summary,category,tags,status,published_at,updated_at").maybeSingle();
-    if(error)throw error;if(!data)return reply({error:"Shared resource not found."},404);resource=data;
-   }else{
-    const {data,error}=await db.from("shared_knowledge_resources").insert({...values,workspace_key:"spark-ai",created_by:uid,status:"draft"}).select("id,title,summary,category,tags,status,published_at,updated_at").single();
-    if(error)throw error;resource=data;
-   }
-   const {error:auditError}=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,action:id?"shared_knowledge_resource_updated":"shared_knowledge_resource_created",metadata:{resource_id:resource.id,category}});
-   if(auditError)throw auditError;
+   const {data:rows,error}=await db.rpc("save_shared_knowledge_resource",{p_actor_uid:uid,p_resource_id:id||null,p_title:title,p_summary:summary,p_category:category,p_content_markdown:content,p_tags:tags});
+   if(error){if(error.message?.includes("shared_knowledge_resource_not_found"))return reply({error:"Shared resource not found."},404);if(error.message?.includes("invalid_shared_knowledge_resource"))return reply({error:"Check the title, summary, category, tags and content limits."},400);throw error;}
+   const resource=Array.isArray(rows)?rows[0]:rows;
+   if(!resource)return reply({error:"Shared resource could not be saved."},500);
    return reply({resource},id?200:201);
   }
   if(action==="set_shared_knowledge_resource_status"){
    if(!admin)return reply({error:"Only an active Administrator may manage shared knowledge resources."},403);
    const id=typeof body.resourceId==="string"?body.resourceId:"",status=typeof body.status==="string"?body.status:"";
    if(!/^[0-9a-f-]{36}$/i.test(id)||!["draft","published","archived"].includes(status))return reply({error:"Choose a valid resource and status."},400);
-   const values:Record<string,unknown>={status,updated_by:uid,updated_at:new Date().toISOString()};
-   if(status==="published"){values.published_by=uid;values.published_at=new Date().toISOString();}
-   const {data,error}=await db.from("shared_knowledge_resources").update(values).eq("workspace_key","spark-ai").eq("id",id).select("id,title,status,published_at,updated_at").maybeSingle();
-   if(error)throw error;if(!data)return reply({error:"Shared resource not found."},404);
-   const {error:auditError}=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,action:"shared_knowledge_resource_status_changed",metadata:{resource_id:id,status}});
-   if(auditError)throw auditError;
-   return reply({resource:data});
+   const {data:rows,error}=await db.rpc("set_shared_knowledge_resource_status",{p_actor_uid:uid,p_resource_id:id,p_status:status});
+   if(error){if(error.message?.includes("shared_knowledge_resource_not_found"))return reply({error:"Shared resource not found."},404);if(error.message?.includes("invalid_shared_knowledge_status"))return reply({error:"Choose a valid resource and status."},400);throw error;}
+   const resource=Array.isArray(rows)?rows[0]:rows;
+   if(!resource)return reply({error:"Shared resource status could not be updated."},500);
+   return reply({resource});
   }
   if(action==="list_moderation_reports"){
    if(!admin)return reply({error:"Administrator moderation access is required."},403);
