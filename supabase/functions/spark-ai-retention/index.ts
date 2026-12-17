@@ -1,4 +1,5 @@
-// Scheduled daily by the Spark AI retention job; all work is authenticated with the stored worker token.\nimport "jsr:@supabase/functions-js/edge-runtime.d.ts";
+// Scheduled daily by the Spark AI retention job; all work is authenticated with the stored worker token.
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 
 const BUCKET_FALLBACK = "spark-ai-knowledge";
