@@ -103,8 +103,8 @@ Deno.serve(async(req:Request)=>{
    if(!admin)return reply({error:"Administrator verification-review access is required."},403);
    const requestId=typeof body.requestId==="string"?body.requestId:"",evidenceId=typeof body.evidenceId==="string"?body.evidenceId:"";
    if(!/^[0-9a-f-]{36}$/i.test(requestId)||!/^[0-9a-f-]{36}$/i.test(evidenceId))return reply({error:"Invalid evidence reference."},400);
-   const {data:evidence,error:ee}=await db.from("verification_evidence").select("id,object_path,owner_uid").eq("id",evidenceId).eq("request_id",requestId).eq("workspace_key","spark-ai").maybeSingle();if(ee)throw ee;if(!evidence)return reply({error:"Verification evidence not found."},404);
-   const {data:signed,error}=await db.storage.from("spark-ai-verification-evidence").createSignedUrl(evidence.object_path,60);if(error)throw error;
+   const {data:evidence,error:ee}=await db.from("verification_evidence").select("id,object_path,owner_uid,original_filename").eq("id",evidenceId).eq("request_id",requestId).eq("workspace_key","spark-ai").maybeSingle();if(ee)throw ee;if(!evidence)return reply({error:"Verification evidence not found."},404);
+   const {data:signed,error}=await db.storage.from("spark-ai-verification-evidence").createSignedUrl(evidence.object_path,60,{download:evidence.original_filename});if(error)throw error;
    return reply({url:signed.signedUrl,expiresInSeconds:60});
   }
   if(action==="review_verification_request"){
