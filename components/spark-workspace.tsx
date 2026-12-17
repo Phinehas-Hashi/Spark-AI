@@ -44,7 +44,7 @@ export default function SparkWorkspace() {
   const [selectedModel, setSelectedModel] = useState<string>(DEFAULT_FREE_CHAT_MODEL);
   const [profileDisplayName, setProfileDisplayName] = useState("");
   const [personalization, setPersonalization] = useState(defaultPersonalization);
-  const [usageSummary, setUsageSummary] = useState<{today:{requests:number;inputTokens:number;outputTokens:number};last30Days:{requests:number;inputTokens:number;outputTokens:number};month?:{requests:number;inputTokens:number;outputTokens:number};plan?:"free"|"premium";aiEnabled?:boolean;limits?:{dailyRequests:number;monthlyRequests:number;maxInputTokens:number;maxOutputTokens:number};remaining?:{dailyRequests:number;monthlyRequests:number}}|null>(null);
+  const [usageSummary, setUsageSummary] = useState<{today:{requests:number;inputTokens:number;outputTokens:number};last30Days:{requests:number;inputTokens:number;outputTokens:number};month?:{requests:number;inputTokens:number;outputTokens:number};plan?:"free"|"premium"|"founder"|"admin";aiEnabled?:boolean;limits?:{dailyRequests:number|null;monthlyRequests:number|null;maxInputTokens:number;maxOutputTokens:number};remaining?:{dailyRequests:number|null;monthlyRequests:number|null}}|null>(null);
   const [usageLoading, setUsageLoading] = useState(false);
   const [usageError, setUsageError] = useState("");
   const [usageRefreshKey, setUsageRefreshKey] = useState(0);
@@ -69,6 +69,10 @@ export default function SparkWorkspace() {
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [conversations, setConversations] = useState<Array<{id:string;title:string;last_message_at?:string;created_at?:string;updated_at?:string}>>([]);
   const [historyQuery, setHistoryQuery] = useState("");
+  const [archivedConversations,setArchivedConversations]=useState<Array<{id:string;title:string;last_message_at?:string;created_at?:string;updated_at?:string}>>([]);
+  const [historyFilter,setHistoryFilter]=useState<"active"|"archived">("active");
+  const [renamingId,setRenamingId]=useState<string|null>(null);
+  const [renameValue,setRenameValue]=useState("");
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
   const [workspaceLoading, setWorkspaceLoading] = useState(true);
@@ -117,7 +121,14 @@ export default function SparkWorkspace() {
         if (!active) return;
         setConversations(savedConversations);
         const conversation = savedConversations[0];
-        if (!conversation) { setConversationId(null); setMessages([]); return; }
+        if (!conversation) {
+          const createdResponse=await fetch("/api/conversations",{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({title:"New conversation"})});
+          const createdData=await createdResponse.json();
+          if(!createdResponse.ok||!createdData.conversation)throw new Error(createdData.error||"Could not create your first conversation.");
+          if(!active)return;
+          conversation=createdData.conversation;
+          setConversations([conversation]);
+        }
         setConversationId(conversation.id);
         const detail = await fetch(`/api/conversations/${conversation.id}`, { headers: { Authorization: `Bearer ${token}` } });
         if (detail.ok) {
@@ -218,61 +229,69 @@ export default function SparkWorkspace() {
   };
 
   const refreshHistory = async () => {
-    if (!user) return;
-    setHistoryLoading(true); setHistoryError("");
-    try {
-      const token = await user.getIdToken();
-      const response = await fetch("/api/conversations", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
-      const data = await response.json();
-      if (!response.ok) throw new Error(typeof data.error === "string" ? data.error : "Could not refresh conversation history.");
-      setConversations(Array.isArray(data.conversations) ? data.conversations : []);
-    } catch (e) {
-      setHistoryError(e instanceof Error ? e.message : "Could not refresh conversation history.");
-    } finally { setHistoryLoading(false); }
+    if(!user)return;setHistoryLoading(true);setHistoryError("");
+    try{
+      const token=await user.getIdToken();
+      const [activeResponse,archivedResponse]=await Promise.all([
+        fetch("/api/conversations?status=active",{headers:{Authorization:`Bearer ${token}`},cache:"no-store"}),
+        fetch("/api/conversations?status=archived",{headers:{Authorization:`Bearer ${token}`},cache:"no-store"})
+      ]);
+      const [activeData,archivedData]=await Promise.all([activeResponse.json(),archivedResponse.json()]);
+      if(!activeResponse.ok||!archivedResponse.ok)throw new Error(activeData.error||archivedData.error||"Could not refresh conversation history.");
+      setConversations(Array.isArray(activeData.conversations)?activeData.conversations:[]);
+      setArchivedConversations(Array.isArray(archivedData.conversations)?archivedData.conversations:[]);
+    }catch(error){setHistoryError(error instanceof Error?error.message:"Could not refresh conversation history.");}
+    finally{setHistoryLoading(false);}
   };
-
   const archiveConversation = async (id:string) => {
-    if (!user) return;
+    if(!user)return;setHistoryError("");
+    try{
+      const token=await user.getIdToken(),response=await fetch(`/api/conversations/${id}`,{method:"DELETE",headers:{Authorization:`Bearer ${token}`});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not archive this conversation.");
+      if(conversationId===id){setConversationId(null);setMessages([]);}
+      await refreshHistory();
+    }catch(error){setHistoryError(error instanceof Error?error.message:"Could not archive this conversation.");}
+  };
+  const restoreConversation = async (id:string) => {
+    if(!user)return;setHistoryError("");
+    try{
+      const token=await user.getIdToken(),response=await fetch(`/api/conversations/${id}`,{method:"PATCH",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({action:"restore"})});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not restore this conversation.");
+      await refreshHistory();
+    }catch(error){setHistoryError(error instanceof Error?error.message:"Could not restore this conversation.");}
+  };
+  const renameConversation = async (id:string) => {
+    if(!user)return;const title=renameValue.trim().slice(0,120);if(!title){setHistoryError("Enter a conversation title.");return;}
     setHistoryError("");
-    try {
-      const token = await user.getIdToken();
-      const response = await fetch(`/api/conversations/${id}`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
-      if (!response.ok) throw new Error("Could not archive this conversation.");
-      setConversations(current => current.filter(item => item.id !== id));
-      if (conversationId === id) { setConversationId(null); setMessages([]); }
-    } catch (e) {
-      setHistoryError(e instanceof Error ? e.message : "Could not archive this conversation.");
-    }
+    try{
+      const token=await user.getIdToken(),response=await fetch(`/api/conversations/${id}`,{method:"PATCH",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({action:"rename",title})});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not rename this conversation.");
+      setRenamingId(null);setRenameValue("");await refreshHistory();
+    }catch(error){setHistoryError(error instanceof Error?error.message:"Could not rename this conversation.");}
   };
-
   const openConversation = async (id:string) => {
-    if (!user) return;
-    const token = await user.getIdToken();
-    const response = await fetch(`/api/conversations/${id}`, { headers: { Authorization: `Bearer ${token}` } });
-    if (!response.ok) return;
-    const saved = await response.json();
-    setConversationId(id);
-    setMessages((saved.messages ?? []).map((item: {id:string;role:"user"|"assistant";content:string}) => ({
-      id:item.id, role:item.role, parts:[{type:"text" as const,text:item.content}],
-    })));
-    setActive("Workspace"); setMobileNav(false);
-  };
-
-  const newConversation = async () => {
-    if (!user) return;
-    stop(); setMessages([]); setPrompt(""); setActive("Workspace"); setMobileNav(false);
-    const token = await user.getIdToken();
-    const response = await fetch("/api/conversations", {
-      method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ title: "New conversation" }),
-    });
-    if (response.ok) {
-      const created = (await response.json()).conversation;
-      setConversationId(created.id);
-      setConversations(current => [created, ...current]);
+    if(!user)return;const token=await user.getIdToken();
+    if(archivedConversations.some(item=>item.id===id)){
+      const restored=await fetch(`/api/conversations/${id}`,{method:"PATCH",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({action:"restore"})});
+      if(!restored.ok){setHistoryError("Could not restore this archived conversation.");return;}
+      await refreshHistory();
     }
+    const response=await fetch(`/api/conversations/${id}`,{headers:{Authorization:`Bearer ${token}`}});
+    if(!response.ok){setHistoryError("Could not open this conversation.");return;}
+    const saved=await response.json();setConversationId(id);
+    setMessages((saved.messages??[]).map((item:{id:string;role:"user"|"assistant";content:string})=>({id:item.id,role:item.role,parts:[{type:"text" as const,text:item.content}]})));
+    setActive("Workspace");setMobileNav(false);
   };
-
+  const newConversation = async () => {
+    if(!user)return;stop();setMessages([]);setPrompt("");setAttachedFile(null);setAttachmentError("");setWorkspaceError("");setActive("Workspace");setMobileNav(false);
+    try{
+      const token=await user.getIdToken(),response=await fetch("/api/conversations",{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({title:"New conversation"})});
+      const data=await response.json();if(!response.ok||!data.conversation)throw new Error(data.error||"Could not create a new conversation.");
+      setConversationId(data.conversation.id);setConversations(current=>[data.conversation,...current]);
+    }catch(error){setWorkspaceError(error instanceof Error?error.message:"Could not create a new conversation.");}
+  };
+  const historySource=historyFilter==="archived"?archivedConversations:conversations;
+  const filteredConversations=historySource.filter(item=>(item.title||"New conversation").toLowerCase().includes(historyQuery.trim().toLowerCase()));
   const accountLabel = profileDisplayName || user.displayName || user.email || "Spark account";
   const filteredConversations = conversations.filter(item => (item.title || "New conversation").toLowerCase().includes(historyQuery.trim().toLowerCase()));
 
@@ -309,10 +328,9 @@ export default function SparkWorkspace() {
 
         <div className="sidebar-bottom">
           <div className="plan-card">
-            <div className="plan-top"><span className="plan-icon"><Zap size={14} /></span><span>SPARK AI</span><span className="plan-live">PREVIEW</span></div>
-            <p>Core workspace foundation</p>
-            <div className="plan-meter"><span /></div>
-            <small>Provider access is configured by the workspace owner.</small>
+            <div className="plan-top"><span className="plan-icon"><Zap size={14} /></span><span>SPARK AI</span><span className="plan-live">{usageSummary?.plan==="premium"?"PREMIUM":"STANDARD"}</span></div>
+            <p>{usageSummary?.plan==="premium"?"Premium membership":"Standard membership"}</p>
+            <small>{usageLoading?"Loading account usage…":usageSummary?.remaining?.dailyRequests===null?"Unlimited personal request quota":`${usageSummary?.remaining?.dailyRequests??"—"} requests remaining today`}</small>
           </div>
           <button className="profile-row" onClick={() => { setActive("Settings"); setMobileNav(false); }} aria-label="Open profile and personalization settings">
             <div className="avatar">{(accountLabel || "S").slice(0,1).toUpperCase()}</div><span className="profile-copy"><strong>{accountLabel}</strong><small>Profile & personalization</small></span><UserRound size={16} />
@@ -462,7 +480,7 @@ export default function SparkWorkspace() {
               <div><div className="eyebrow"><span className="eyebrow-line" /> MODEL DIRECTORY & ROUTING</div><h1>Model Hub<span>.</span></h1><p>Review the chat models available to this workspace. Pricing is checked against the live AI Gateway catalogue before any model can be used.</p></div>
               <button className="hub-refresh" onClick={() => setModelHubRefreshKey(v => v + 1)} disabled={modelHubLoading}><Activity size={14}/>{modelHubLoading ? "Checking…" : "Recheck prices"}</button>
             </div>
-            <div className="hub-policy"><strong>Zero-listed-price policy.</strong> A model is selectable only when the live catalogue confirms both input and output prices are exactly zero and pricing does not vary by provider. Missing catalogue data, non-zero prices or verification errors block selection. There is no paid fallback. Zero-listed price can change and is not a guarantee of future availability.<br/><strong>Provider data notice.</strong> Provider retention and training policies vary. Zero data retention is not guaranteed. Avoid submitting passwords, payment credentials, personal records or sensitive account information.</div>
+            <div className="hub-policy"><strong>Zero-listed-price policy.</strong> A model is selectable only when the live catalogue confirms both input and output prices are exactly zero and pricing does not vary by provider. Missing catalogue data, non-zero prices or verification errors block selection. There is no paid fallback. Zero-listed price can change and is not a guarantee of future availability.<br/><strong>Provider data notice.</strong> {modelHubNotice||"Provider retention and training policies vary. Zero-data-retention and no-training protections are not guaranteed. Do not submit sensitive or confidential information."}</div>
             {modelHubError && <div className="hub-error" role="alert">{modelHubError}</div>}
             <div className="hub-meta"><span>{modelHubLoading ? "VERIFYING LIVE CATALOGUE…" : `${modelHub.length} MODELS IN THE CHAT DIRECTORY`}</span><span>{modelHubCheckedAt ? `CHECKED ${new Date(modelHubCheckedAt).toLocaleTimeString()}` : "LIVE CHECK REQUIRED"}</span></div>
             {modelHub.length > 0 ? <div className="hub-grid">{modelHub.map(model => {
@@ -509,12 +527,14 @@ export default function SparkWorkspace() {
             `}</style>
             <div className="usage-head"><div><div className="eyebrow"><span className="eyebrow-line" /> ACCOUNT & CONSUMPTION</div><h1>Usage<span>.</span></h1><p>Review recorded Spark AI activity and account consumption.</p></div><button className="usage-refresh" onClick={() => setUsageRefreshKey(v => v + 1)} disabled={usageLoading}><Activity size={14} /> {usageLoading ? "Refreshing…" : "Refresh"}</button></div>
             {usageError && <div className="usage-error" role="alert">{usageError}</div>}
-            <div className="usage-plan"><div className="usage-plan-top"><strong>{usageSummary?.plan==="premium"?"Premium account":"Free account"}</strong><em>{usageSummary?.aiEnabled===false?"AI SUSPENDED":usageSummary?.plan==="premium"?"PREMIUM":"FREE TIER"}</em></div><p>Daily allowance: {usageSummary?.limits?.dailyRequests??5} requests · Monthly allowance: {usageSummary?.limits?.monthlyRequests??50} requests. Only server-approved zero-listed-price models are permitted; paid-model fallback is disabled.</p><p style={{marginTop:8}}>Remaining today: {usageSummary?.remaining?.dailyRequests??5} · Remaining this month: {usageSummary?.remaining?.monthlyRequests??50}</p></div>
+            <div className="usage-plan"><div className="usage-plan-top"><strong>{!usageSummary?"Loading account plan…":usageSummary.plan==="premium"?"Premium account":usageSummary.plan==="founder"?"Founder account":usageSummary.plan==="admin"?"Administrator account":"Standard account"}</strong><em>{usageSummary?.aiEnabled===false?"AI SUSPENDED":usageSummary?.plan==="premium"?"PREMIUM":usageSummary?.plan==="founder"?"FOUNDER":usageSummary?.plan==="admin"?"ADMIN":"STANDARD"}</em></div><p>Daily allowance: {usageSummary?.limits?.dailyRequests===null?"Unlimited":usageSummary?.limits?.dailyRequests??"—"} requests · Monthly allowance: {usageSummary?.limits?.monthlyRequests===null?"Unlimited":usageSummary?.limits?.monthlyRequests??"—"} requests. Only server-approved zero-listed-price models are permitted; paid-model fallback is disabled.</p><p style={{marginTop:8}}>Remaining today: {usageSummary?.remaining?.dailyRequests===null?"Unlimited":usageSummary?.remaining?.dailyRequests??"—"} · Remaining this month: {usageSummary?.remaining?.monthlyRequests===null?"Unlimited":usageSummary?.remaining?.monthlyRequests??"—"}</p></div>
             <div className="usage-grid">
               <div className="usage-card"><small>TODAY · REQUESTS</small><strong>{usageLoading ? "—" : (usageSummary?.today.requests ?? 0).toLocaleString()}</strong><span>Successful requests today (UTC)</span></div>
               <div className="usage-card"><small>TODAY · TOKENS</small><strong>{usageLoading ? "—" : ((usageSummary?.today.inputTokens ?? 0)+(usageSummary?.today.outputTokens ?? 0)).toLocaleString()}</strong><span>Input and output tokens recorded</span></div>
               <div className="usage-card"><small>LAST 30 DAYS · REQUESTS</small><strong>{usageLoading ? "—" : (usageSummary?.last30Days.requests ?? 0).toLocaleString()}</strong><span>Recorded request activity</span></div>
               <div className="usage-card"><small>LAST 30 DAYS · TOKENS</small><strong>{usageLoading ? "—" : ((usageSummary?.last30Days.inputTokens ?? 0)+(usageSummary?.last30Days.outputTokens ?? 0)).toLocaleString()}</strong><span>Input and output tokens recorded</span></div>
+              <div className="usage-card"><small>THIS MONTH · REQUESTS</small><strong>{usageLoading ? "—" : (usageSummary?.month?.requests ?? 0).toLocaleString()}</strong><span>Requests recorded this month</span></div>
+              <div className="usage-card"><small>THIS MONTH · TOKENS</small><strong>{usageLoading ? "—" : ((usageSummary?.month?.inputTokens ?? 0)+(usageSummary?.month?.outputTokens ?? 0)).toLocaleString()}</strong><span>Input and output tokens this month</span></div>
             </div>
             <div className="usage-note">{usageLoading ? "Loading usage records…" : "Usage reporting reads private daily records. Daily and monthly limits are enforced before provider calls. Model availability and zero pricing can change; paid-model fallback is blocked."}</div>
           </div>
@@ -547,39 +567,22 @@ export default function SparkWorkspace() {
               @media(max-width:760px){.history-page{padding:30px 18px 22px}.history-heading{align-items:flex-start}.history-heading p{max-width:250px}.history-refresh{padding:9px}.history-archive{padding:8px}.history-copy strong{max-width:190px}}
             `}</style>
             <div className="history-heading">
-              <div>
-                <div className="eyebrow"><span className="eyebrow-line" /> YOUR CONVERSATION LIBRARY</div>
-                <h1>History<span>.</span></h1>
-                <p>Return to saved conversations and continue where you left off.</p>
-              </div>
-              <button className="history-refresh" onClick={() => void refreshHistory()} disabled={historyLoading}>
-                <Activity size={14} /> {historyLoading ? "Refreshing…" : "Refresh"}
-              </button>
+              <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR CONVERSATION LIBRARY</div><h1>History<span>.</span></h1><p>Search, rename, archive and restore your saved conversations.</p></div>
+              <button className="history-refresh" onClick={() => void refreshHistory()} disabled={historyLoading}><Activity size={14} /> {historyLoading ? "Refreshing…" : "Refresh"}</button>
             </div>
-            <div className="history-search">
-              <Globe2 size={15} />
-              <input value={historyQuery} onChange={e => setHistoryQuery(e.target.value)} placeholder="Search conversations by title…" aria-label="Search conversation history" />
+            <div className="history-search"><Globe2 size={15}/><input value={historyQuery} onChange={e=>setHistoryQuery(e.target.value)} placeholder="Search conversations by title…" aria-label="Search conversation history"/></div>
+            <div style={{display:"flex",gap:8,marginBottom:16}}>
+              <button className="history-archive" style={historyFilter==="active"?{borderColor:"#8c7146",color:"#e5c27e"}:{}} onClick={()=>setHistoryFilter("active")}>Active · {conversations.length}</button>
+              <button className="history-archive" style={historyFilter==="archived"?{borderColor:"#8c7146",color:"#e5c27e"}:{}} onClick={()=>setHistoryFilter("archived")}>Archived · {archivedConversations.length}</button>
             </div>
             {historyError && <div className="history-error" role="alert">{historyError}</div>}
-            <p className="history-meta">{filteredConversations.length} SAVED {filteredConversations.length === 1 ? "CONVERSATION" : "CONVERSATIONS"}</p>
+            <p className="history-meta">{filteredConversations.length} {historyFilter.toUpperCase()} {filteredConversations.length===1?"CONVERSATION":"CONVERSATIONS"}</p>
             <div className="history-cards">
-              {filteredConversations.length === 0 ? (
-                <div className="history-empty">{conversations.length === 0 ? "No saved conversations yet. Start a new conversation to create your history." : "No conversations match that search."}</div>
-              ) : filteredConversations.map(item => (
-                <article className="history-card" key={item.id}>
-                  <button className="history-open" onClick={() => void openConversation(item.id)}>
-                    <span className="history-icon"><MessageSquare size={16} /></span>
-                    <span className="history-copy">
-                      <strong>{item.title || "New conversation"}</strong>
-                      <small>{new Date(item.last_message_at || item.updated_at || item.created_at || Date.now()).toLocaleString()}</small>
-                    </span>
-                    <ChevronRight size={16} />
-                  </button>
-                  <button className="history-archive" onClick={() => void archiveConversation(item.id)} aria-label={`Archive ${item.title || "conversation"}`}>Archive</button>
-                </article>
-              ))}
-            </div>
-          </div>
+              {filteredConversations.length===0?<div className="history-empty">{historyFilter==="archived"?"No archived conversations.":"No saved conversations yet. Start a new conversation to create your history."}</div>:filteredConversations.map(item=><article className="history-card" key={item.id}>
+                {renamingId===item.id?<div style={{display:"flex",gap:7,flex:1,padding:8}}><input value={renameValue} maxLength={120} onChange={event=>setRenameValue(event.target.value)} aria-label="New conversation title" style={{flex:1,minWidth:0,background:"#101116",border:"1px solid #51452f",borderRadius:6,color:"#eeeae1",padding:"8px 10px"}}/><button className="history-archive" onClick={()=>void renameConversation(item.id)}>Save</button><button className="history-archive" onClick={()=>setRenamingId(null)}>Cancel</button></div>:<button className="history-open" onClick={()=>void openConversation(item.id)}><span className="history-icon"><MessageSquare size={16}/></span><span className="history-copy"><strong>{item.title||"New conversation"}</strong><small>{new Date(item.last_message_at||item.updated_at||item.created_at||Date.now()).toLocaleString()}</small></span><ChevronRight size={16}/></button>}
+                {historyFilter==="active"?<><button className="history-archive" onClick={()=>{setRenamingId(item.id);setRenameValue(item.title||"New conversation");}}>Rename</button><button className="history-archive" onClick={()=>void archiveConversation(item.id)}>Archive</button></>:<button className="history-archive" onClick={()=>void restoreConversation(item.id)}>Restore</button>}
+              </article>)}
+            </div>          </div>
         ) : (
           <div className="section-placeholder">
             <div className="placeholder-icon"><Sparkles size={22} /></div>
