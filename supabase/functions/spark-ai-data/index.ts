@@ -139,6 +139,44 @@ Deno.serve(async(request:Request)=>{
   if(action==="delete_conversation"){const id=typeof body.conversationId==="string"?body.conversationId:"";if(!/^[0-9a-f-]{36}$/i.test(id))return reply({error:"Invalid conversation."},400);const {data,error}=await db.rpc("delete_conversation_for_owner",{p_owner_uid:uid,p_conversation_id:id});if(error)throw error;if(data!==true)return reply({error:"Conversation not found."},404);return reply({deleted:true})}
   if(action==="restore_conversation"){const id=typeof body.conversationId==="string"?body.conversationId:"";if(!/^[0-9a-f-]{36}$/i.test(id))return reply({error:"Invalid conversation."},400);const {data,error}=await db.from("conversations").update({status:"active",updated_at:new Date().toISOString()}).eq("id",id).eq("owner_uid",uid).eq("status","archived").select("id,title,status,updated_at,last_message_at").maybeSingle();if(error)throw error;if(!data)return reply({error:"Archived conversation not found."},404);return reply({conversation:data,restored:true})}
   if(action==="rename_conversation"){const id=typeof body.conversationId==="string"?body.conversationId:"",title=typeof body.title==="string"?body.title.trim().slice(0,120):"";if(!/^[0-9a-f-]{36}$/i.test(id)||!title)return reply({error:"Provide a valid conversation and a title."},400);const {data,error}=await db.from("conversations").update({title,updated_at:new Date().toISOString()}).eq("id",id).eq("owner_uid",uid).in("status",["active","archived"]).select("id,title,status,updated_at,last_message_at").maybeSingle();if(error)throw error;if(!data)return reply({error:"Conversation not found."},404);return reply({conversation:data})}
+  if(action==="get_user_memory"){
+   const [{data:settings,error:settingsError},{data:items,error:itemsError}]=await Promise.all([
+    db.from("user_memory_settings").select("memory_enabled").eq("owner_uid",uid).maybeSingle(),
+    db.from("user_memory_items").select("id,title,category,content,created_at,updated_at").eq("owner_uid",uid).order("updated_at",{ascending:false}).limit(20)
+   ]);
+   if(settingsError)throw settingsError;if(itemsError)throw itemsError;
+   return reply({memoryEnabled:settings?.memory_enabled===true,items:items??[],maxItems:20,maxContentCharacters:2000});
+  }
+  if(action==="set_user_memory_enabled"){
+   if(typeof body.enabled!=="boolean")return reply({error:"Memory enabled must be a boolean."},400);
+   const {data,error}=await db.from("user_memory_settings").upsert({owner_uid:uid,memory_enabled:body.enabled,updated_at:new Date().toISOString()},{onConflict:"owner_uid"}).select("memory_enabled").single();
+   if(error)throw error;return reply({memoryEnabled:data.memory_enabled});
+  }
+  if(action==="save_user_memory"){
+   const id=typeof body.id==="string"?body.id:"",title=typeof body.title==="string"?body.title.trim():"",content=typeof body.content==="string"?body.content.trim():"",category=typeof body.category==="string"?body.category:"other";
+   const categories=["learning","projects","tools","preferences","work","other"];
+   if(!title||title.length>80||!content||content.length>2000||!categories.includes(category))return reply({error:"Memory title, category or content is invalid. Titles allow 1–80 characters and content allows 1–2,000 characters."},400);
+   if(id){
+    if(!/^[0-9a-f-]{36}$/i.test(id))return reply({error:"Invalid memory item."},400);
+    const {data,error}=await db.from("user_memory_items").update({title,category,content,updated_at:new Date().toISOString()}).eq("id",id).eq("owner_uid",uid).select("id,title,category,content,created_at,updated_at").maybeSingle();
+    if(error)throw error;if(!data)return reply({error:"Memory item not found."},404);return reply({item:data});
+   }
+   const {count,error:countError}=await db.from("user_memory_items").select("id",{count:"exact",head:true}).eq("owner_uid",uid);
+   if(countError)throw countError;if((count??0)>=20)return reply({error:"You can save up to 20 memory items. Edit or delete an existing item first."},409);
+   const {data,error}=await db.from("user_memory_items").insert({owner_uid:uid,title,category,content}).select("id,title,category,content,created_at,updated_at").single();
+   if(error)throw error;return reply({item:data},201);
+  }
+  if(action==="delete_user_memory"){
+   const id=typeof body.memoryId==="string"?body.memoryId:"";
+   if(!/^[0-9a-f-]{36}$/i.test(id))return reply({error:"Invalid memory item."},400);
+   const {data,error}=await db.from("user_memory_items").delete().eq("id",id).eq("owner_uid",uid).select("id").maybeSingle();
+   if(error)throw error;if(!data)return reply({error:"Memory item not found."},404);return reply({deleted:true});
+  }
+  if(action==="clear_user_memory"){
+   const {error}=await db.from("user_memory_items").delete().eq("owner_uid",uid);if(error)throw error;
+   const {error:settingsError}=await db.from("user_memory_settings").upsert({owner_uid:uid,memory_enabled:false,updated_at:new Date().toISOString()},{onConflict:"owner_uid"});
+   if(settingsError)throw settingsError;return reply({cleared:true,memoryEnabled:false});
+  }
   if(action==="get_model_policy"){
    const {data:policy,error}=await db.from("workspace_model_policy").select("allowed_model_ids,pricing_policy,paid_models_allowed,paid_fallbacks_allowed,external_execution_enabled").eq("workspace_key","spark-ai").maybeSingle();
    if(error)throw error;
