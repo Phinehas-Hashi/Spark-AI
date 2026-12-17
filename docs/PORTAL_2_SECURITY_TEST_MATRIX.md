@@ -60,6 +60,7 @@ This matrix is the release gate for the Administrator Portal and its associated 
 | MOD-10 | Retention worker processes expired reports | Deletes report and cascaded event history | Worker code added; scheduled execution test pending |
 | MOD-11 | Retention deadline | 180 days after submission or 90 days after closure, whichever comes first | Schema/function verified; worker execution pending |
 | MOD-12 | Status transition, event and audit write | All three occur in one transaction; closed reports cannot be reopened | Rollback-only SQL test passed, including from/to status, audit count and closed-state rejection |
+| MOD-13 | Expired report retention | Expired report and cascaded event history are deleted together | Rollback-only SQL cascade test passed; no test rows retained. Scheduled worker execution pending |
 
 ## Account Verification
 
