@@ -451,7 +451,7 @@ export default function SparkWorkspace() {
                         ? <p key={`${message.id}-${index}`}>{part.text}</p>
                         : null)}
                     </div>
-                    {message.role==="assistant"&&<div className="message-actions"><button className="save-response" onClick={()=>void saveAssistantMessage(message)}><Bookmark size={12}/> Save response</button></div>}
+                    {message.role==="assistant"&&status==="ready"&&message.parts.some(part=>part.type==="text")&&<div className="message-actions"><button className="save-response" onClick={()=>void saveAssistantMessage(message)}><Bookmark size={12}/> Save response</button></div>}
                   </article>
                 ))}
                 {status === "submitted" && <div className="message-pending">Spark AI is preparing a response…</div>}
