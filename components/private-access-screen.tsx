@@ -33,6 +33,6 @@ export default function PrivateAccessScreen(){
   </>:<div className="auth-error" role="alert">{error||"Privileged access is unavailable."}</div>}
   {error&&role&&<p className="auth-error" role="alert">{error}</p>}
   <p className="auth-privacy">This is an additional identity confirmation, not a replacement for server-side role checks. Founder-only operations remain protected by the administration service.</p>
-  <button className="auth-switch" onClick={async()=>{sessionStorage.removeItem("sparkai:privileged:"+user.uid);const {signOut}=await import("firebase/auth");await signOut(getFirebaseAuth());router.replace("/")}}>Sign out and return to standard login</button>
+  <button className="auth-switch" onClick={async()=>{const {signOut}=await import("firebase/auth");await signOut(getFirebaseAuth());router.replace("/")}}>Sign out and return to standard login</button>
  </div></main>
 }
