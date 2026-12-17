@@ -1,6 +1,6 @@
 # Spark AI — Portal 1 User Portal acceptance
 
-**Status:** In progress. Portal 1 is not accepted. No Vercel preview deployment is permitted until every required acceptance test passes.
+**Status:** In progress. Portal 1 implementation is not complete. No Vercel preview deployment is permitted until the implementation checklist, CI, security review and migration review pass. Once that gate passes, deploy one preview and complete the manual acceptance tests below.
 
 ## Scope
 
