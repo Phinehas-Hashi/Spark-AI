@@ -170,6 +170,9 @@ Deno.serve(async (request: Request) => {
   const url = new URL(request.url);
   const action = url.searchParams.get("action") ?? "";
   try {
+    const { data: member, error: memberError } = await client.schema("spark_ai").from("workspace_members").select("role").eq("workspace_key", "spark-ai").eq("member_uid", uid).maybeSingle();
+    if (memberError) throw memberError;
+    if (member?.role === "founder" || member?.role === "admin") return reply({ error: "This account must use its dedicated private portal. User Portal Knowledge Base access is restricted to Standard and Premium accounts." }, 403);
     if (action === "upload") {
       const form = await request.formData();
       const file = form.get("file");
