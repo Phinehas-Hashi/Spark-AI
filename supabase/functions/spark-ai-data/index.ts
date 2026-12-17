@@ -45,6 +45,12 @@ Deno.serve(async(request:Request)=>{
    return reply({resource});
   }
 
+ const supportActions=new Set(["list_support_tickets","get_support_ticket","create_support_ticket","reply_support_ticket"]);
+ if(supportActions.has(action)){
+  const {data:supportMember,error:supportMemberError}=await db.from("workspace_members").select("role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();
+  if(supportMemberError)return reply({error:"Support membership could not be verified."},503);
+  if(!supportMember||supportMember.role!=="member"||supportMember.status!=="active")return reply({error:"An active Standard or Premium workspace membership is required for Support Center access."},403);
+ }
  const moderationActions=new Set(["list_my_moderation_reports","get_my_moderation_report","create_moderation_report"]);
  if(moderationActions.has(action)){
   const {data:moderationMember,error:moderationMemberError}=await db.from("workspace_members").select("role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();
