@@ -174,3 +174,14 @@ The User Portal must match the previously approved charcoal, gold and violet wor
 - Chat remains disabled; paid models, paid fallbacks and external execution remain blocked.
 - The original Portal 1 scope is accepted. The subsequent Support Center enhancement requires targeted retesting. Portal 2 Administrator Portal is in progress; Portal 3 Founder Portal has not started. Keep the branch open. No merge to `main`, production promotion or provider activation is implied.
 - Spark Stack Academy project and database remain untouched.
+
+## Moderation reporting — new workflow; targeted retest required
+- [ ] User can open Report a concern from the User Portal navigation.
+- [ ] User can submit a report with a supported category, source type and description.
+- [ ] Optional excerpt and source label remain within server-enforced size limits.
+- [ ] User sees only their own report list and report details.
+- [ ] Another member cannot retrieve the report by guessing its UUID.
+- [ ] The report form does not automatically retrieve or attach private conversation content.
+- [ ] The user is told that admins review only submitted material and Founder retains enforcement authority.
+- [ ] Five-report-per-24-hour server limit is enforced.
+
