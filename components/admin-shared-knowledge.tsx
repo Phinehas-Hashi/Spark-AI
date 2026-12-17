@@ -1,7 +1,7 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 import {useSparkAuth} from "@/components/auth-provider";
-import {BookOpen,Plus,RefreshCw,Save,Send,Archive,FileText} from "lucide-react";
+import {Plus,RefreshCw,Save,Send,Archive,FileText} from "lucide-react";
 type Resource={id:string;title:string;summary:string;category:string;tags:string[];status:"draft"|"published"|"archived";published_at?:string|null;updated_at:string;content_markdown?:string};
 const categories=[["getting_started","Getting started"],["account_and_security","Account & security"],["models_and_usage","Models & usage"],["workspace_features","Workspace features"],["policies_and_safety","Policies & safety"],["troubleshooting","Troubleshooting"],["announcements","Announcements"],["other","Other"]];
 const empty=():Resource=>({id:"",title:"",summary:"",category:"getting_started",tags:[],status:"draft",updated_at:"",content_markdown:""});
