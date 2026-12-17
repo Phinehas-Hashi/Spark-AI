@@ -96,6 +96,7 @@ The code is committed but not deployed. Do not present verification or moderatio
 - [ ] Retention/deletion rules are documented and enforced before production use.
 - [x] MIME type, size, filename, and content signature checks are enforced; evidence defaults to private quarantine and is only downloaded as an attachment.
 - [x] Administrator must download and manually scan each file with trusted antivirus, then attest with recent authentication before it can be marked cleared; approvals are blocked while any file remains quarantined. Rollback-only SQL clearance/audit test passed.
+- [x] Verification status, event and metadata-only audit writes are transactional; approval requires sufficient evidence and all files cleared. Rollback-only SQL review/approval/quarantine tests passed.
 - [ ] Automated malware scanning is not connected. Obtain explicit user risk acceptance of the manual scanning process or add automated scanning before production.
 
 ### Moderation acceptance (implementation present; tests pending)
