@@ -17,7 +17,7 @@ Deno.serve(async(req:Request)=>{
  const db=createClient(url,secret,opts as Parameters<typeof createClient>[2]);
  let body:Record<string,unknown>;try{const raw=await req.text();if(raw.length>12000)return reply({error:"Request too large."},413);body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return reply({error:"Invalid request."},400)}catch{return reply({error:"Invalid JSON request."},400)}
  const action=typeof body.action==="string"?body.action:"";
- const freshAuthActions=["create_invitation","revoke_invitation","set_member_status","change_member_role","remove_member","list_audit","set_platform_controls","request_ownership_transfer","respond_ownership_transfer"];
+ const freshAuthActions=["create_invitation","revoke_invitation","revoke_own_invitation","set_member_status","change_member_role","remove_member","list_audit","set_platform_controls","request_ownership_transfer","respond_ownership_transfer"];
  const authTime=typeof claims.auth_time==="number"?claims.auth_time:0;
  if(freshAuthActions.includes(action)&&(!authTime||Date.now()/1000-authTime>1800))return reply({error:"Confirm your identity again through the private access page before this privileged operation."},401);
  try{
@@ -81,6 +81,17 @@ Deno.serve(async(req:Request)=>{
    const audit=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,action:"member_invited",metadata:{invitation_id:ins.data.id,email:target,role}});
    if(audit.error){await db.from("workspace_invitations").delete().eq("id",ins.data.id);throw audit.error}
    return reply({invitation:ins.data,delivery:"not_sent",message:"Invitation saved. No email was sent; recipient can sign in with this verified email and accept it in Administration."},201);
+  }
+  if(action==="revoke_own_invitation"){
+   if(!admin)return reply({error:"Only an active Administrator can revoke invitations created by their account."},403);
+   const id=typeof body.invitationId==="string"?body.invitationId:"";
+   if(!/^[0-9a-f-]{36}$/i.test(id))return reply({error:"Invalid invitation."},400);
+   const r=await db.from("workspace_invitations").update({status:"revoked",updated_at:new Date().toISOString()}).eq("id",id).eq("workspace_key","spark-ai").eq("invited_by_uid",uid).eq("status","pending").select("id,email").maybeSingle();
+   if(r.error)throw r.error;
+   if(!r.data)return reply({error:"Pending invitation created by your account was not found."},404);
+   const audit=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,action:"admin_invitation_revoked",metadata:{invitation_id:id,email:r.data.email}});
+   if(audit.error)throw audit.error;
+   return reply({revoked:true});
   }
   if(action==="revoke_invitation"){
    if(!founder)return reply({error:"Only the Founder can revoke invitations."},403);const id=typeof body.invitationId==="string"?body.invitationId:"";if(!/^[0-9a-f-]{36}$/i.test(id))return reply({error:"Invalid invitation."},400);
