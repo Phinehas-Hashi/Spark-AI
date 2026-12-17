@@ -151,9 +151,20 @@ Each portal must have independent navigation, layout and server-enforced permiss
 - [x] Recent authentication is required for privileged moderation actions.
 - [x] Removed the unsupported “needs information” moderation action because no user-facing follow-up messaging exists.
 - [ ] Add ownership-isolation, role-denial, guessed-ID, internal-note privacy, and status-transition tests.
-- [ ] Make the five-per-24-hour report limit concurrency-safe.
-- [ ] Define and implement retention/deletion for report descriptions and optional excerpts.
+- [x] Make the five-per-24-hour report limit concurrency-safe using a transaction-scoped per-reporter advisory lock and atomic report/event creation.
+- [x] Retain reports for 180 days after submission, shortened to 90 days after resolution/dismissal; scheduled retention worker deletes expired reports and cascades event history.
 - [ ] Deploy Edge Functions only after CI and security review; complete manual acceptance on one preview.
+
+### Shared Knowledge Library — implementation committed; not live
+- [x] Separate private schema table for shared resources; RLS enabled, direct anon/authenticated privileges revoked, service-role access only.
+- [x] Administrator resource list/detail, create/edit, category and tag management, draft/publish/unpublish/archive lifecycle.
+- [x] Editing a published resource automatically returns it to draft so unreviewed edits are not immediately exposed.
+- [x] Recent-auth required for create/edit/publish/unpublish/archive actions; server-side active Administrator role checks.
+- [x] Member API exposes only published resources to active Standard/Premium workspace members.
+- [x] Shared Library is a separate User Portal navigation destination and does not read personal Knowledge Base documents, chunks, embeddings, or storage.
+- [ ] Add automated tests for admin role denial, member role/status denial, guessed IDs, draft/archive invisibility, and published visibility.
+- [ ] Deno check, Next.js type-check, lint and production build must pass on final branch commit.
+- [ ] Deploy the updated data/admin/retention Edge Functions only after CI and static security review; complete manual acceptance on one preview.
 
 ### Support Tickets — workflow code committed; not live
 - [x] Private RLS-protected ticket/message schema and owner-scoped user submission, history, and replies.
@@ -162,8 +173,9 @@ Each portal must have independent navigation, layout and server-enforced permiss
 - [ ] Complete end-to-end ownership, internal-message privacy, role-denial, and status-transition tests.
 - [ ] Deploy Edge Functions only after CI and security review; complete targeted User Portal Support Center retest.
 
-### Not yet implemented
-- [ ] Shared Knowledge Base resources and access controls.
+### Remaining Portal 2 work
+- [ ] Complete automated and manual security tests for Verification, Moderation, Support Tickets, and Shared Knowledge.
+- [ ] Resolve CI job failure visibility and obtain clean latest-commit CI.
 - [ ] Final Administrator Portal acceptance and static security review.
 - [ ] Deno checks for all changed Edge Functions, Next.js type-check, lint, and production build on the final Portal 2 commit.
 
