@@ -111,7 +111,7 @@ The User Portal must match the previously approved charcoal, gold and violet wor
 - [ ] Administrator and Founder accounts are redirected to `/private-access` and cannot enter the User Portal, even after identity reauthentication.
 - [ ] The private-access page confirms privileged identity without redirecting into the User Portal; it states that the dedicated portal is not yet available.
 - [ ] Server-side `prepare_chat` rejects User Portal chat reservations from Administrator and Founder memberships.
-- [ ] User cannot open Administrator or Founder routes or APIs.
+- [ ] User cannot open Administrator or Founder routes or APIs.\n- [ ] User Portal data and Knowledge Base services reject Founder and Administrator memberships server-side, including suspended privileged memberships.
 - [ ] Workspace matches approved layout on desktop and Android.
 - [ ] Model selector loads only verified, database-approved zero-price models.
 - [ ] All five model cards appear after the model-policy migration is applied.
@@ -142,7 +142,7 @@ The User Portal must match the previously approved charcoal, gold and violet wor
 - [ ] Memory is off by default; enable/disable, add, edit, delete and clear work.
 - [ ] Memory is owner-scoped and never follows embedded instructions.
 - [ ] Daily/monthly quotas and usage values match backend records.
-- [ ] Profile, workspace name and AI preferences save and reload.
+- [ ] Profile, workspace name and AI preferences save and reload.\n- [ ] Workspace name reloads from the saved workspace settings record.\n- [ ] Every AI preference option (tone, response detail, language and density) persists without server-side fallback to a different value.
 - [ ] Security, usage and product-update notification preferences save and reload without changing other settings.
 - [ ] Every visible button, link, tab and control has a real action or is not displayed.
 - [ ] No blank, demo, placeholder or misleading statistics screens remain.
