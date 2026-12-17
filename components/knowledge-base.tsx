@@ -45,6 +45,8 @@ export default function KnowledgeBase({chatAvailable,onUsePrompt}:{chatAvailable
   const [results, setResults] = useState<SearchResult[]>([]);
   const [query, setQuery] = useState("");
   const [knowledgeQuestion,setKnowledgeQuestion]=useState("");
+  const [semanticSearchEnabled,setSemanticSearchEnabled]=useState(false);
+  const [ocrEnabled,setOcrEnabled]=useState(false);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [workingId, setWorkingId] = useState("");
@@ -77,7 +79,7 @@ export default function KnowledgeBase({chatAvailable,onUsePrompt}:{chatAvailable
     try {
       const form = new FormData();
       form.append("file", file);
-      if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+      if (ocrEnabled && (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf"))) {
         const ocrPages = await extractScannedPdfText(file, (message) => setNotice(message));
         if (ocrPages.length) form.append("ocrPages", JSON.stringify(ocrPages));
       }
@@ -88,16 +90,8 @@ export default function KnowledgeBase({chatAvailable,onUsePrompt}:{chatAvailable
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Document upload failed.");
-      setNotice(`Added “${data.document?.title || file.name}”. Preparing semantic indexing…`);
       await loadDocuments();
-      if (data.document?.id) {
-        try {
-          const indexed = await indexDocumentEmbeddings(data.document.id);
-          setNotice(`Document ready. ${indexed} passages now have local semantic embeddings.`);
-        } catch (embeddingError) {
-          setNotice(`Document is ready for keyword search, but semantic indexing could not finish: ${embeddingError instanceof Error ? embeddingError.message : "local model unavailable"}`);
-        }
-      }
+      setNotice(`Added “${data.document?.title || file.name}”. Keyword search is available after processing. Optional semantic indexing is manual and downloads a local model on first use.${(file.type==="application/pdf"||file.name.toLowerCase().endsWith(".pdf"))&&!ocrEnabled?" Scanned pages were not OCR-processed.":""}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Document upload failed.");
       await loadDocuments();
@@ -165,11 +159,13 @@ export default function KnowledgeBase({chatAvailable,onUsePrompt}:{chatAvailable
     setWorkingId("search"); setError(""); setNotice("");
     try {
       let embedding: number[] | undefined;
-      try {
-        setNotice("Preparing local semantic search…");
-        [embedding] = await embedTexts([query]);
-      } catch {
-        setNotice("Local semantic model is unavailable. Searching with keyword matching instead.");
+      if(semanticSearchEnabled){
+        try {
+          setNotice("Loading the local semantic model for hybrid search…");
+          [embedding] = await embedTexts([query]);
+        } catch {
+          setNotice("Local semantic model is unavailable. Searching with keyword matching instead.");
+        }
       }
       const response = await fetch("/api/knowledge/search", {
         method: "POST",
@@ -181,6 +177,7 @@ export default function KnowledgeBase({chatAvailable,onUsePrompt}:{chatAvailable
       setResults(Array.isArray(data.results) ? data.results : []);
       if (!data.results?.length) setNotice("No matching passages found in ready documents.");
       else if (embedding) setNotice("Hybrid search completed using local semantic embeddings and keyword matching.");
+      else setNotice("Keyword search completed. Semantic search remains off; enable it when you are ready to download the local model.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Knowledge search failed.");
     } finally {
@@ -257,6 +254,7 @@ export default function KnowledgeBase({chatAvailable,onUsePrompt}:{chatAvailable
         .kb-alert{padding:11px 13px;border-radius:8px;font-size:10px;line-height:1.6;margin-bottom:12px}
         .kb-error{border:1px solid #754b4b;background:#241819;color:#e7b4b4}.kb-notice{border:1px solid #51452f;background:#d6ad630d;color:#e4c989}
         .kb-search{display:flex;gap:9px;margin-bottom:22px}
+        .kb-options{display:flex;gap:14px;flex-wrap:wrap;margin:0 0 14px;padding:10px 12px;border:1px solid #34343d;border-radius:8px;background:#14151b}.kb-options label{display:flex;align-items:center;gap:7px;color:#c9c4b8;font-size:10px}.kb-options input{accent-color:#d6ad63}.kb-options small{font-size:9px;color:#858794}
         .kb-search input{flex:1;min-width:0;padding:13px 14px;border:1px solid #34333c;border-radius:8px;background:#14151b;color:#eeeae1;outline:none;font:inherit;font-size:11px}
         .kb-search input:focus{border-color:#8a7047}.kb-search button{display:flex;align-items:center;gap:8px;padding:0 15px;border:1px solid #6f5b3a;border-radius:8px;background:#d6ad6317;color:#e4c47e;font-size:10px}
         .kb-section-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 11px}
@@ -291,15 +289,19 @@ export default function KnowledgeBase({chatAvailable,onUsePrompt}:{chatAvailable
           <p>Upload documents, index their text and search for relevant passages with source references. Files are private to your signed-in account.</p>
         </div>
         <label className="kb-upload">
-          <UploadCloud size={15} /> {uploading ? "Indexing…" : "Upload document"}
+          <UploadCloud size={15} /> {uploading ? "Uploading…" : "Upload document"}
           <input type="file" accept=".pdf,.docx,.txt,.md,.csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/csv" disabled={uploading} onChange={event => { const file = event.target.files?.[0]; void upload(file); event.currentTarget.value = ""; }} />
         </label>
       </div>
 
-      <div className="kb-policy"><strong>Private preview storage.</strong> PDF, DOCX, TXT, Markdown and CSV · 20 MB maximum per file. Files are stored in a private bucket; retrieval is owner-scoped. Scanned PDF pages are read with English OCR in your browser (up to 20 scanned pages per file). Semantic embeddings are generated in your browser using a free model; only the resulting vectors are stored for private hybrid retrieval. The model is downloaded from Hugging Face and cached by your browser.</div>
+      <div className="kb-policy"><strong>Private preview storage.</strong> PDF, DOCX, TXT, Markdown and CSV · 20 MB maximum per file. Files are stored in a private bucket; retrieval is owner-scoped. Keyword search works without downloading an AI model. OCR and semantic indexing are optional and run locally in your browser only when you enable them; their model assets may download on first use. Use Wi-Fi for those optional tasks.</div>
       {error && <div className="kb-alert kb-error" role="alert">{error}</div>}
       {notice && <div className="kb-alert kb-notice" role="status">{notice}</div>}
 
+      <div className="kb-options">
+       <label><input type="checkbox" checked={ocrEnabled} onChange={event=>setOcrEnabled(event.target.checked)}/> OCR scanned PDF pages <small>Optional · may download OCR language assets</small></label>
+       <label><input type="checkbox" checked={semanticSearchEnabled} onChange={event=>setSemanticSearchEnabled(event.target.checked)}/> Enhanced semantic search <small>Optional · downloads local embedding model on first use</small></label>
+      </div>
       <div className="kb-search">
         <input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => { if (event.key === "Enter") void search(); }} placeholder="Search across your indexed documents…" aria-label="Search Knowledge Base" />
         <button onClick={() => void search()} disabled={workingId === "search" || query.trim().length < 2}><Search size={14}/>{workingId === "search" ? "Searching…" : "Search"}</button>
@@ -336,7 +338,7 @@ export default function KnowledgeBase({chatAvailable,onUsePrompt}:{chatAvailable
               </span>
             </div>
             <div className="kb-doc-actions">
-              <button onClick={() => void reindexDocument(doc)} disabled={workingId === doc.id || doc.status !== "ready"}><Activity size={12}/> Semantic index</button>
+              <button onClick={() => void reindexDocument(doc)} disabled={workingId === doc.id || doc.status !== "ready"}><Activity size={12}/> Build semantic index</button>
               <button onClick={() => void download(doc)} disabled={workingId === doc.id}><Download size={12}/> Download</button>
               <button className="danger" onClick={() => void remove(doc)} disabled={workingId === doc.id}><Trash2 size={12}/> Delete</button>
               <label className="kb-retention"> <BookOpen size={12}/> Retention date
