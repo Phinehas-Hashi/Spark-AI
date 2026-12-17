@@ -40,3 +40,5 @@ jobs:
           deno-version: v2.x
       - name: Check Administrator Edge Function
         run: deno check --no-lock --node-modules-dir=auto supabase/functions/spark-ai-admin/index.ts
+      - name: Check User Data Edge Function
+        run: deno check --no-lock --node-modules-dir=auto supabase/functions/spark-ai-data/index.ts
