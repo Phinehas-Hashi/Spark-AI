@@ -13,6 +13,7 @@ import SavedItems from "@/components/saved-items";
 import SupportCenter from "@/components/support-center";
 import VerificationCenter from "@/components/verification-center";
 import ModerationCenter from "@/components/moderation-center";
+import SharedKnowledgeLibrary from "@/components/shared-knowledge-library";
 import {extractChatAttachment,type ChatAttachment} from "@/lib/knowledge/chat-attachment";
 import {DEFAULT_FREE_CHAT_MODEL,isFreeChatModel,FREE_CHAT_MODELS} from "@/lib/spark-ai/models";
 import { useChat } from "@ai-sdk/react";
@@ -30,6 +31,7 @@ const navigation: Array<{label:string;icon:LucideIcon;section:string}> = [
   { label: "Model Hub", icon: Layers3, section: "MAIN" },
   { label: "AI Studio", icon: WandSparkles, section: "MAIN" },
   { label: "Knowledge Base", icon: FolderOpen, section: "WORKSPACE" },
+  { label: "Shared Library", icon: BookOpen, section: "WORKSPACE" },
   { label: "AI Agents", icon: Bot, section: "WORKSPACE" },
   { label: "Saved Items", icon: Bookmark, section: "WORKSPACE" },
   { label: "History", icon: History, section: "WORKSPACE" },
@@ -610,6 +612,8 @@ export default function SparkWorkspace() {
           <AIAgents chatAvailable={chatAvailable} onUsePrompt={value=>{void newConversation().then(created=>{if(created)setPrompt(value);});}} />
         ) : active === "Knowledge Base" ? (
           <KnowledgeBase chatAvailable={chatAvailable} onUsePrompt={value=>{void newConversation().then(created=>{if(created){setUseKnowledgeBaseContext(true);setPrompt(value);}});}} />
+        ) : active === "Shared Library" ? (
+          <SharedKnowledgeLibrary />
         ) : active === "Usage" ? (
           <div className="usage-page">
             <style jsx>{`
