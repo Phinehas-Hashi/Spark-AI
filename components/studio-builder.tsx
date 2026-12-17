@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useState} from "react";
+import {useCallback,useEffect,useState} from "react";
 import {useSparkAuth} from "@/components/auth-provider";
 import {Activity,Bot,Save,ShieldCheck,Workflow} from "lucide-react";
 
@@ -34,15 +34,15 @@ export default function StudioBuilder({mode}:Props){
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
 
- async function request(path:string,method="GET",body?:Record<string,unknown>){
+ const request=useCallback(async(path:string,method="GET",body?:Record<string,unknown>)=>{
   if(!user)throw new Error("Sign in to continue.");
   const token=await user.getIdToken();
   const response=await fetch(path,{method,headers:{Authorization:`Bearer ${token}`,...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:"no-store"});
   const data=await response.json();
   if(!response.ok)throw new Error(typeof data.error==="string"?data.error:"The request could not be completed.");
   return data;
- }
- async function refresh(){
+ },[user]);
+ const refresh=useCallback(async()=>{
   if(!user)return;
   setLoading(true);setError("");
   try{
@@ -51,8 +51,8 @@ export default function StudioBuilder({mode}:Props){
    setAgents(Array.isArray(a.agents)?a.agents:[]);
   }catch(e){setError(e instanceof Error?e.message:"Could not load Studio data.");}
   finally{setLoading(false);}
- }
- useEffect(()=>{void refresh();},[user]);
+ },[user,request]);
+ useEffect(()=>{void refresh();},[refresh]);
  function reset(){
   setEditingId("");setName("");setDescription("");setGoal("");setSteps("[]");setInstructions("");setWorkflowId("");setNotice("");setError("");
  }
