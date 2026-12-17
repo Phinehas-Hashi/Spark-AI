@@ -74,6 +74,7 @@ This matrix is the release gate for the Administrator Portal and its associated 
 | VER-07 | Admin review without recent auth | 401 | Code implemented; E2E pending |
 | VER-08 | Retention after final decision | Evidence objects and metadata deleted after 90 days | Worker code implemented; scheduled execution test pending |
 | VER-10 | Manual scan attestation | Evidence defaults to quarantined; recent-auth Administrator must download, scan with trusted antivirus and explicitly attest before clearing; approval is blocked until every file is cleared | Rollback-only SQL test passed for clearance and audit; UI/API E2E pending |
+| VER-11 | Verification review transition | Status, event and audit write are atomic; approval requires sufficient evidence and every file cleared; final decision starts 90-day retention | Rollback-only SQL test passed for in-review, approval, event/audit records and quarantine rejection; no test rows retained |
 | VER-09 | Automated malware scanning | No automated scanner is connected. Manual quarantine/attestation is implemented, but it is not equivalent to automated scanning. Production remains blocked pending automated scanning or explicit user risk acceptance of the manual process. | Open release blocker |
 
 ## Support Tickets
