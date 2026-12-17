@@ -106,6 +106,10 @@ The User Portal must match the previously approved charcoal, gold and violet wor
 
 - [ ] Standard user can sign up, sign in, refresh and sign out.
 - [ ] Premium entitlement displays correctly and cannot be self-assigned by the browser.
+- [ ] Standard and Premium accounts can enter the User Portal at `/`.
+- [ ] Administrator and Founder accounts are redirected to `/private-access` and cannot enter the User Portal, even after identity reauthentication.
+- [ ] The private-access page confirms privileged identity without redirecting into the User Portal; it states that the dedicated portal is not yet available.
+- [ ] Server-side `prepare_chat` rejects User Portal chat reservations from Administrator and Founder memberships.
 - [ ] User cannot open Administrator or Founder routes or APIs.
 - [ ] Workspace matches approved layout on desktop and Android.
 - [ ] Model selector loads only verified, database-approved zero-price models.
