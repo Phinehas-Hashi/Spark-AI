@@ -21,6 +21,7 @@ export async function POST(request:Request){
  if(!/^[0-9a-f-]{36}$/i.test(conversationId)||incoming.length===0||incoming.length>30)return Response.json({error:"Invalid conversation request."},{status:400});
  const requestBody=body as Record<string,unknown>;
  const requestedModel=requestBody.model;
+ if(requestedModel!==undefined&&!isFreeChatModel(requestedModel))return Response.json({error:"This model is not approved for this workspace."},{status:403});
  const model=isFreeChatModel(requestedModel)?requestedModel:DEFAULT_FREE_CHAT_MODEL;
  if(!await verifyZeroListedPrice(model))return Response.json({error:"This model is not currently verified as zero-priced. No provider request was made. Select another free model or try again later."},{status:503});
  const last=incoming[incoming.length-1] as {role?:unknown;parts?:unknown};
