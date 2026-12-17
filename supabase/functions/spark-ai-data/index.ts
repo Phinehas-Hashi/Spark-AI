@@ -496,20 +496,18 @@ Deno.serve(async(request:Request)=>{
   if(action==="create_support_ticket"){
    const subject=typeof body.subject==="string"?body.subject.trim():"",category=typeof body.category==="string"?body.category:"other",message=typeof body.message==="string"?body.message.trim():"";
    if(subject.length<4||subject.length>140||message.length<1||message.length>10000||!["account","billing","technical","knowledge_base","other"].includes(category))return reply({error:"Provide a subject (4–140 characters), a valid category, and a message (up to 10,000 characters)."},400);
-   const {data:ticket,error:te}=await db.from("support_tickets").insert({workspace_key:"spark-ai",owner_uid:uid,subject,category}).select("id,subject,category,status,created_at,updated_at,last_message_at").single();
-   if(te)throw te;
-   const {error:me}=await db.from("support_ticket_messages").insert({ticket_id:ticket.id,owner_uid:uid,author_uid:uid,author_role:"member",body:message,is_internal:false});
-   if(me){await db.from("support_tickets").delete().eq("id",ticket.id).eq("owner_uid",uid);throw me;}
+   const {data:rows,error}=await db.rpc("create_support_ticket_atomic",{p_owner_uid:uid,p_subject:subject,p_category:category,p_message:message});
+   if(error){if(error.message?.includes("invalid_support_ticket"))return reply({error:"Provide a valid subject, category and message."},400);throw error;}
+   const ticket=Array.isArray(rows)?rows[0]:rows;if(!ticket)return reply({error:"Support ticket could not be created."},500);
    return reply({ticket},201);
   }
   if(action==="reply_support_ticket"){
    const ticketId=typeof body.ticketId==="string"?body.ticketId:"",message=typeof body.message==="string"?body.message.trim():"";
    if(!/^[0-9a-f-]{36}$/i.test(ticketId)||message.length<1||message.length>10000)return reply({error:"Provide a valid ticket and message (up to 10,000 characters)."},400);
-   const {data:ticket,error:te}=await db.from("support_tickets").select("id,status").eq("id",ticketId).eq("workspace_key","spark-ai").eq("owner_uid",uid).maybeSingle();
-   if(te)throw te;if(!ticket)return reply({error:"Support ticket not found."},404);if(ticket.status==="closed")return reply({error:"This ticket is closed. Create a new ticket if you still need help."},409);
-   const {error:me}=await db.from("support_ticket_messages").insert({ticket_id:ticketId,owner_uid:uid,author_uid:uid,author_role:"member",body:message,is_internal:false});if(me)throw me;
-   const {data:updated,error}=await db.from("support_tickets").update({status:"open",updated_at:new Date().toISOString(),last_message_at:new Date().toISOString()}).eq("id",ticketId).eq("owner_uid",uid).select("id,status,updated_at,last_message_at").single();
-   if(error)throw error;return reply({ticket:updated});
+   const {data:rows,error}=await db.rpc("reply_support_ticket_atomic",{p_actor_uid:uid,p_ticket_id:ticketId,p_message:message});
+   if(error){if(error.message?.includes("support_ticket_not_found"))return reply({error:"Support ticket not found."},404);if(error.message?.includes("support_ticket_closed"))return reply({error:"This ticket is closed. Create a new ticket if you still need help."},409);if(error.message?.includes("invalid_support_reply"))return reply({error:"Provide a valid support reply."},400);throw error;}
+   const ticket=Array.isArray(rows)?rows[0]:rows;if(!ticket)return reply({error:"Support reply could not be saved."},500);
+   return reply({ticket});
   }
 
   if(action==="list_verification_requests"){
