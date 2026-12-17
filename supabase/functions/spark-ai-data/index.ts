@@ -131,6 +131,11 @@ Deno.serve(async(request:Request)=>{
   if(action==="create_conversation"){const title=typeof body.title==="string"?body.title.trim().slice(0,120):"New conversation";const {data,error}=await db.from("conversations").insert({owner_uid:uid,title:title||"New conversation"}).select("id,title,status,created_at,updated_at,last_message_at").single();if(error)throw error;return reply({conversation:data},201)}
   if(action==="get_conversation"){const id=typeof body.conversationId==="string"?body.conversationId:"";if(!/^[0-9a-f-]{36}$/i.test(id))return reply({error:"Invalid conversation."},400);const {data:conversation,error}=await db.from("conversations").select("id,title,status,created_at,updated_at,last_message_at").eq("id",id).eq("owner_uid",uid).eq("status","active").maybeSingle();if(error)throw error;if(!conversation)return reply({error:"Conversation not found."},404);const {data:messages,error:me}=await db.from("messages").select("id,role,content,model,created_at").eq("conversation_id",id).eq("owner_uid",uid).order("created_at",{ascending:true}).limit(100);if(me)throw me;return reply({conversation,messages:messages??[]})}
   if(action==="archive_conversation"){const id=typeof body.conversationId==="string"?body.conversationId:"";if(!/^[0-9a-f-]{36}$/i.test(id))return reply({error:"Invalid conversation."},400);const {data,error}=await db.from("conversations").update({status:"archived",updated_at:new Date().toISOString()}).eq("id",id).eq("owner_uid",uid).eq("status","active").select("id").maybeSingle();if(error)throw error;if(!data)return reply({error:"Conversation not found."},404);return reply({archived:true})}
+  if(action==="get_chat_status"){
+   const {data:controls,error}=await db.from("workspace_platform_controls").select("chat_enabled_override,emergency_lockdown").eq("workspace_key","spark-ai").maybeSingle();
+   if(error)throw error;
+   return reply({chatEnabled:controls?.chat_enabled_override===true&&controls?.emergency_lockdown!==true,emergencyLockdown:controls?.emergency_lockdown===true});
+  }
   if(action==="prepare_chat"){
    const requestedModel=typeof body.model==="string"?body.model:"";
    const allowedModelIds=["nvidia/nemotron-3.5-lightning-free","recursive/flint-v1.1","reflection/beam-contributor","stealth/glyph-cluster","subquadratic/subq-savant-1.4"];
