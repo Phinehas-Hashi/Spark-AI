@@ -2,7 +2,7 @@
 
 ## Current implementation status
 
-The Administrator Portal is implemented on `design/spark-ai-workspace`. This document is a test plan, not a claim that every test has passed.
+The Administrator Portal is implemented on `design/spark-ai-workspace`. This document is a test plan, not a claim that every test has passed. See also [`PORTAL_2_SECURITY_TEST_MATRIX.md`](./PORTAL_2_SECURITY_TEST_MATRIX.md) for the detailed role, ownership, privacy, retention, and release test matrix.
 
 ### Implemented modules
 - Overview: active members, pending invitations created by the signed-in administrator, 30-day aggregate request count, and suspended-member count.
