@@ -97,7 +97,7 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
   if(!user)return;setSaving(true);setNotice("");setError("");
   try{
    const token=await user.getIdToken();
-   const response=await fetch("/api/settings",{method:"PUT",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({notifications})});
+   const response=await fetch("/api/settings",{method:"PUT",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({workspaceName:workspaceName.trim(),defaultModel,notifications})});
    const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not save notification preferences.");
    setNotice("Notification preferences saved.");
   }catch(e){setError(e instanceof Error?e.message:"Could not save notification preferences.")}
