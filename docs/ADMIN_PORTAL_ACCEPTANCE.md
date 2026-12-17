@@ -50,7 +50,7 @@ The code is committed but not deployed. Do not present verification or moderatio
 - [x] Administrator moderation actions do not include suspension, role changes, quota changes, model controls, or platform enforcement. Those remain Founder-controlled.
 - [ ] Add end-to-end tests for ownership isolation, admin-role denial, forged report IDs, concurrent rate-limit attempts, and status transitions.
 - [x] User-facing disclosure explains submitted-data scope, the lack of automatic private-conversation access, and the lack of email notifications.
-- [x] Retention: reports expire 180 days after submission; when resolved or dismissed, the expiry is shortened to 90 days after closure. The daily retention worker deletes expired reports and cascades their event history.
+- [x] Retention: reports expire 180 days after submission or 90 days after resolution/dismissal, whichever comes first. The daily retention worker deletes expired reports and cascades their event history.
 - [x] The five-per-24-hour limit is concurrency-safe: a transaction-scoped per-reporter advisory lock protects count-and-insert, and report plus submission event are created atomically.
 - [ ] Deploy Edge Functions only after clean CI and security review; no preview deployment yet.
 
