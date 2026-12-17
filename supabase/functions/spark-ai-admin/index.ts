@@ -15,7 +15,7 @@ Deno.serve(async(req:Request)=>{
  const url=Deno.env.get("SUPABASE_URL");if(!url||!secret)return reply({error:"Administration service is not configured."},503);
  const opts:Record<string,unknown>={db:{schema:"spark_ai"},auth:{autoRefreshToken:false,persistSession:false}};if(secret.startsWith("sb_secret_"))opts.global={headers:{Authorization:""}};
  const db=createClient(url,secret,opts as Parameters<typeof createClient>[2]);
- let body:Record<string,unknown>;try{const raw=await req.text();if(raw.length>12000)return reply({error:"Request too large."},413);body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return reply({error:"Invalid request."},400)}catch{return reply({error:"Invalid JSON request."},400)}
+ let body:Record<string,unknown>;try{const raw=await req.text();if(raw.length>110000)return reply({error:"Request too large."},413);body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return reply({error:"Invalid request."},400)}catch{return reply({error:"Invalid JSON request."},400)}
  const action=typeof body.action==="string"?body.action:"";
  const freshAuthActions=["save_shared_knowledge_resource","set_shared_knowledge_resource_status","reply_support_ticket","set_support_ticket_status","review_verification_request","create_verification_download","update_moderation_report","add_moderation_internal_note","create_invitation","revoke_invitation","revoke_own_invitation","set_member_status","change_member_role","remove_member","list_audit","set_platform_controls","request_ownership_transfer","respond_ownership_transfer"];
  const authTime=typeof claims.auth_time==="number"?claims.auth_time:0;
@@ -64,7 +64,7 @@ Deno.serve(async(req:Request)=>{
    const tags=Array.isArray(body.tags)?body.tags.filter((x):x is string=>typeof x==="string").map(x=>x.trim().toLowerCase()).filter(Boolean).slice(0,12):[];
    const categories=["getting_started","account_and_security","models_and_usage","workspace_features","policies_and_safety","troubleshooting","announcements","other"];
    if((id&&!/^[0-9a-f-]{36}$/i.test(id))||title.length<3||title.length>180||summary.length>500||!categories.includes(category)||content.length<1||content.length>100000||tags.some(x=>x.length>32))return reply({error:"Check the title, summary, category, tags and content limits."},400);
-   const values={title,summary,category,content_markdown:content,tags,updated_by:uid,updated_at:new Date().toISOString()};
+   const values={title,summary,category,content_markdown:content,tags,status:"draft",updated_by:uid,updated_at:new Date().toISOString()};
    let resource;
    if(id){
     const {data,error}=await db.from("shared_knowledge_resources").update(values).eq("workspace_key","spark-ai").eq("id",id).select("id,title,summary,category,tags,status,published_at,updated_at").maybeSingle();
