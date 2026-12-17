@@ -17,7 +17,7 @@ Deno.serve(async(req:Request)=>{
  const db=createClient(url,secret,opts as Parameters<typeof createClient>[2]);
  let body:Record<string,unknown>;try{const raw=await req.text();if(raw.length>12000)return reply({error:"Request too large."},413);body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return reply({error:"Invalid request."},400)}catch{return reply({error:"Invalid JSON request."},400)}
  const action=typeof body.action==="string"?body.action:"";
- const freshAuthActions=["reply_support_ticket","set_support_ticket_status","create_invitation","revoke_invitation","revoke_own_invitation","set_member_status","change_member_role","remove_member","list_audit","set_platform_controls","request_ownership_transfer","respond_ownership_transfer"];
+ const freshAuthActions=["reply_support_ticket","set_support_ticket_status","review_verification_request","create_verification_download","create_invitation","revoke_invitation","revoke_own_invitation","set_member_status","change_member_role","remove_member","list_audit","set_platform_controls","request_ownership_transfer","respond_ownership_transfer"];
  const authTime=typeof claims.auth_time==="number"?claims.auth_time:0;
  if(freshAuthActions.includes(action)&&(!authTime||Date.now()/1000-authTime>1800))return reply({error:"Confirm your identity again through the private access page before this privileged operation."},401);
  try{
@@ -75,6 +75,56 @@ Deno.serve(async(req:Request)=>{
    const {error:ae}=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,action:"support_ticket_status_changed",metadata:{ticket_id:ticketId,status}});
    if(ae)throw ae;return reply({ticket:updated});
   }
+
+  if(action==="list_verification_requests"){
+   if(!admin)return reply({error:"Administrator verification-review access is required."},403);
+   const status=typeof body.status==="string"?body.status:"";
+   if(status&&!["submitted","in_review","needs_information","approved","rejected","withdrawn"].includes(status))return reply({error:"Invalid verification status filter."},400);
+   let query=db.from("verification_requests").select("id,owner_uid,verification_type,legal_name,country_code,summary,status,submitted_at,updated_at,reviewer_uid,reviewed_at").eq("workspace_key","spark-ai").order("submitted_at",{ascending:false}).limit(100);
+   if(status)query=query.eq("status",status);
+   const {data:requests,error}=await query;if(error)throw error;
+   const uids=[...new Set((requests??[]).map(x=>x.owner_uid))];let members:unknown[]=[];
+   if(uids.length){const {data,error:me}=await db.from("workspace_members").select("member_uid,email,display_name,role,status").eq("workspace_key","spark-ai").in("member_uid",uids);if(me)throw me;members=data??[];}
+   return reply({requests:(requests??[]).map(x=>({...x,member:(members as Array<{member_uid:string}>).find(m=>m.member_uid===x.owner_uid)??null}))});
+  }
+  if(action==="get_verification_request"){
+   if(!admin)return reply({error:"Administrator verification-review access is required."},403);
+   const requestId=typeof body.requestId==="string"?body.requestId:"";if(!/^[0-9a-f-]{36}$/i.test(requestId))return reply({error:"Invalid verification request."},400);
+   const {data:request,error:re}=await db.from("verification_requests").select("id,owner_uid,verification_type,legal_name,country_code,summary,status,applicant_note,reviewer_note,submitted_at,updated_at,reviewer_uid,reviewed_at").eq("id",requestId).eq("workspace_key","spark-ai").maybeSingle();
+   if(re)throw re;if(!request)return reply({error:"Verification request not found."},404);
+   const [{data:member,error:me},{data:evidence,error:ee},{data:events,error:ve}]=await Promise.all([
+    db.from("workspace_members").select("member_uid,email,display_name,role,status").eq("workspace_key","spark-ai").eq("member_uid",request.owner_uid).maybeSingle(),
+    db.from("verification_evidence").select("id,evidence_type,original_filename,content_type,byte_size,created_at").eq("request_id",requestId).eq("owner_uid",request.owner_uid).order("created_at",{ascending:true}),
+    db.from("verification_events").select("event_type,actor_role,from_status,to_status,metadata,created_at").eq("request_id",requestId).eq("workspace_key","spark-ai").order("created_at",{ascending:true}).limit(100)
+   ]);
+   if(me)throw me;if(ee)throw ee;if(ve)throw ve;return reply({request,member,evidence:evidence??[],events:events??[]});
+  }
+  if(action==="create_verification_download"){
+   if(!admin)return reply({error:"Administrator verification-review access is required."},403);
+   const requestId=typeof body.requestId==="string"?body.requestId:"",evidenceId=typeof body.evidenceId==="string"?body.evidenceId:"";
+   if(!/^[0-9a-f-]{36}$/i.test(requestId)||!/^[0-9a-f-]{36}$/i.test(evidenceId))return reply({error:"Invalid evidence reference."},400);
+   const {data:evidence,error:ee}=await db.from("verification_evidence").select("id,object_path,owner_uid").eq("id",evidenceId).eq("request_id",requestId).eq("workspace_key","spark-ai").maybeSingle();if(ee)throw ee;if(!evidence)return reply({error:"Verification evidence not found."},404);
+   const {data:signed,error}=await db.storage.from("spark-ai-verification-evidence").createSignedUrl(evidence.object_path,60);if(error)throw error;
+   return reply({url:signed.signedUrl,expiresInSeconds:60});
+  }
+  if(action==="review_verification_request"){
+   if(!admin)return reply({error:"Only an active Administrator may review verification requests."},403);
+   const requestId=typeof body.requestId==="string"?body.requestId:"",status=typeof body.status==="string"?body.status:"",reviewerNote=typeof body.reviewerNote==="string"?body.reviewerNote.trim():"";
+   if(!/^[0-9a-f-]{36}$/i.test(requestId)||!["in_review","needs_information","approved","rejected"].includes(status))return reply({error:"Choose a valid review action."},400);
+   if(status!=="in_review"&&(reviewerNote.length<5||reviewerNote.length>2000))return reply({error:"Add a clear reviewer message (5–2,000 characters)."},400);
+   const {data:request,error:re}=await db.from("verification_requests").select("id,owner_uid,status").eq("id",requestId).eq("workspace_key","spark-ai").maybeSingle();if(re)throw re;if(!request)return reply({error:"Verification request not found."},404);
+   const allowed:Record<string,string[]>={submitted:["in_review","needs_information","approved","rejected"],in_review:["needs_information","approved","rejected"]};
+   if(!allowed[request.status]?.includes(status))return reply({error:"This verification request cannot transition from its current status."},409);
+   const now=new Date().toISOString(),update:Record<string,unknown>={status,reviewer_uid:uid,reviewer_note:status==="in_review"?null:reviewerNote,updated_at:now};
+   if(status==="approved"||status==="rejected")update.reviewed_at=now;
+   const {data:updated,error}=await db.from("verification_requests").update(update).eq("id",requestId).eq("workspace_key","spark-ai").select("id,status,reviewer_note,updated_at,reviewed_at").single();if(error)throw error;
+   const eventType=status==="in_review"?"review_started":status==="needs_information"?"information_requested":status;
+   const {error:ae}=await db.from("verification_events").insert({workspace_key:"spark-ai",request_id:requestId,actor_uid:uid,actor_role:"admin",event_type:eventType,from_status:request.status,to_status:status,metadata:{reviewer_note_present:status!=="in_review"}});
+   if(ae)throw ae;
+   const {error:logError}=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,target_uid:request.owner_uid,action:"verification_request_reviewed",metadata:{request_id:requestId,status}});
+   if(logError)throw logError;return reply({request:updated});
+  }
+
   if(action==="get_workspace"){
    const {data:members,error}=await db.from("workspace_members").select("member_uid,email,display_name,role,status,created_at,updated_at").eq("workspace_key","spark-ai").order("created_at");if(error)throw error;
    let invitations:unknown[]=[];let platformOverview:Record<string,unknown>|null=null;let platformControls:Record<string,unknown>|null=null;let ownershipRequests:unknown[]=[];let providerConnections:unknown[]=[];let adminOverview:Record<string,unknown>|null=null;
