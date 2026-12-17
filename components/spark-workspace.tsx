@@ -365,7 +365,7 @@ export default function SparkWorkspace() {
           <button className="profile-row" onClick={() => { setActive("Settings"); setMobileNav(false); }} aria-label="Open profile and personalization settings">
             <div className="avatar">{(accountLabel || "S").slice(0,1).toUpperCase()}</div><span className="profile-copy"><strong>{accountLabel}</strong><small>Profile & personalization</small></span><UserRound size={16} />
           </button>
-          <button className="sidebar-logout" onClick={async () => { sessionStorage.removeItem("sparkai:privileged:" + user.uid); const { signOut } = await import("firebase/auth"); const { getFirebaseAuth } = await import("@/lib/firebase/client"); await signOut(getFirebaseAuth()); }}><LogOut size={15}/><span>Log out</span></button>
+          <button className="sidebar-logout" onClick={async () => { const { signOut } = await import("firebase/auth"); const { getFirebaseAuth } = await import("@/lib/firebase/client"); await signOut(getFirebaseAuth()); }}><LogOut size={15}/><span>Log out</span></button>
         </div>
       </aside>
 
