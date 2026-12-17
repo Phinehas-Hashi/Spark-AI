@@ -28,7 +28,7 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
  const [activeTab,setActiveTab]=useState<string>("Profile");
  const [displayName,setDisplayName]=useState("");
  const [workspaceName,setWorkspaceName]=useState("Spark AI");
- const [defaultModel,setDefaultModel]=useState(DEFAULT_FREE_CHAT_MODEL);
+ const [defaultModel,setDefaultModel]=useState<string>(DEFAULT_FREE_CHAT_MODEL);
  const [personalization,setPersonalization]=useState<Personalization>(defaultPersonalization);
  const [notifications,setNotifications]=useState({securityAlerts:true,usageAlerts:true,productUpdates:false});
  const [saving,setSaving]=useState(false);
