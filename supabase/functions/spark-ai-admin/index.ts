@@ -115,7 +115,7 @@ Deno.serve(async(req:Request)=>{
    if(!admin)return reply({error:"Administrator moderation access is required."},403);
    const reportId=typeof body.reportId==="string"?body.reportId:"",note=typeof body.note==="string"?body.note.trim():"";
    if(!/^[0-9a-f-]{36}$/i.test(reportId)||note.length>2000)return reply({error:"Provide a valid report and note."},400);
-   const {data:report,error:re}=await db.from("moderation_reports").select("id,reporter_uid,status").eq("workspace_key","spark-ai").eq("id",reportId).maybeSingle();
+   const {data:report,error:re}=await db.from("moderation_reports").select("id,reporter_uid,status,retention_expires_at").eq("workspace_key","spark-ai").eq("id",reportId).maybeSingle();
    if(re)throw re;if(!report)return reply({error:"Report not found."},404);
    if(action==="add_moderation_internal_note"){
     if(note.length<1)return reply({error:"An internal note is required."},400);
@@ -128,7 +128,7 @@ Deno.serve(async(req:Request)=>{
    if(["resolved","dismissed"].includes(report.status))return reply({error:"This report is already closed."},409);
    const eventType=status==="in_review"?"review_started":status==="escalated_to_founder"?"escalated":status;
    const now=new Date().toISOString();
-   const closed=["resolved","dismissed"].includes(status);const {data:updated,error:ue}=await db.from("moderation_reports").update({status,updated_at:now,closed_at:closed?now:null,retention_expires_at:closed?new Date(Date.now()+90*24*60*60*1000).toISOString():undefined}).eq("workspace_key","spark-ai").eq("id",reportId).select("id,status,updated_at,closed_at,retention_expires_at").single();
+   const closed=["resolved","dismissed"].includes(status);const submittedExpiry=report.retention_expires_at?new Date(report.retention_expires_at).getTime():Date.now()+180*24*60*60*1000;const retentionExpiry=closed?new Date(Math.min(submittedExpiry,Date.now()+90*24*60*60*1000)).toISOString():undefined;const {data:updated,error:ue}=await db.from("moderation_reports").update({status,updated_at:now,closed_at:closed?now:null,retention_expires_at:retentionExpiry}).eq("workspace_key","spark-ai").eq("id",reportId).select("id,status,updated_at,closed_at,retention_expires_at").single();
    if(ue)throw ue;
    const {error:ev}=await db.from("moderation_report_events").insert({workspace_key:"spark-ai",report_id:reportId,actor_uid:uid,actor_role:"admin",event_type:eventType,from_status:report.status,to_status:status,note});
    if(ev)throw ev;
