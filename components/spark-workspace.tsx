@@ -9,6 +9,7 @@ import KnowledgeBase from "@/components/knowledge-base";
 import StudioBuilder from "@/components/studio-builder";
 import SettingsCenter, { defaultPersonalization } from "@/components/settings-center";
 import AIStudio from "@/components/ai-studio";
+import AIAgents from "@/components/ai-agents";
 import {extractChatAttachment,type ChatAttachment} from "@/lib/knowledge/chat-attachment";
 import {DEFAULT_FREE_CHAT_MODEL,isFreeChatModel,FREE_CHAT_MODELS} from "@/lib/spark-ai/models";
 import { useChat } from "@ai-sdk/react";
@@ -59,6 +60,7 @@ export default function SparkWorkspace() {
   const [chatAvailable,setChatAvailable]=useState(false);
   const [chatStatusLoading,setChatStatusLoading]=useState(true);
   const [chatStatusMessage,setChatStatusMessage]=useState("Checking chat availability…");
+  const [useKnowledgeBaseContext,setUseKnowledgeBaseContext]=useState(false);
   const [attachedFile,setAttachedFile]=useState<ChatAttachment|null>(null);
   const [attachmentLoading,setAttachmentLoading]=useState(false);
   const [attachmentError,setAttachmentError]=useState("");
@@ -80,8 +82,8 @@ export default function SparkWorkspace() {
   const transport = useMemo(() => new DefaultChatTransport({
     api: "/api/chat",
     headers: async () => ({ Authorization: user ? `Bearer ${await user.getIdToken()}` : "" }),
-    body: () => ({ conversationId, model: selectedModel, personalization }),
-  }), [user, conversationId, selectedModel, personalization]);
+    body: () => ({ conversationId, model: selectedModel, personalization, useKnowledgeBase: useKnowledgeBaseContext }),
+  }), [user, conversationId, selectedModel, personalization, useKnowledgeBaseContext]);
   const { messages, sendMessage, setMessages, status, error, stop } = useChat({ transport });
 
   useEffect(() => {
@@ -302,16 +304,17 @@ export default function SparkWorkspace() {
     const response=await fetch(`/api/conversations/${id}`,{headers:{Authorization:`Bearer ${token}`}});
     if(!response.ok){setHistoryError("Could not open this conversation.");return;}
     const saved=await response.json();setConversationId(id);
+    setUseKnowledgeBaseContext(false);
     setMessages((saved.messages??[]).map((item:{id:string;role:"user"|"assistant";content:string})=>({id:item.id,role:item.role,parts:[{type:"text" as const,text:item.content}]})));
     setActive("Workspace");setMobileNav(false);
   };
-  const newConversation = async () => {
-    if(!user)return;stop();setMessages([]);setPrompt("");setAttachedFile(null);setAttachmentError("");setWorkspaceError("");setActive("Workspace");setMobileNav(false);
+  const newConversation = async ():Promise<boolean> => {
+    if(!user)return false;stop();setMessages([]);setPrompt("");setAttachedFile(null);setAttachmentError("");setWorkspaceError("");setUseKnowledgeBaseContext(false);setActive("Workspace");setMobileNav(false);
     try{
       const token=await user.getIdToken(),response=await fetch("/api/conversations",{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({title:"New conversation"})});
       const data=await response.json();if(!response.ok||!data.conversation)throw new Error(data.error||"Could not create a new conversation.");
-      setConversationId(data.conversation.id);setConversations(current=>[data.conversation,...current]);
-    }catch(error){setWorkspaceError(error instanceof Error?error.message:"Could not create a new conversation.");}
+      setConversationId(data.conversation.id);setConversations(current=>[data.conversation,...current]);return true;
+    }catch(error){setWorkspaceError(error instanceof Error?error.message:"Could not create a new conversation.");return false;}
   };
   const historySource=historyFilter==="archived"?archivedConversations:conversations;
   const filteredConversations=historySource.filter(item=>(item.title||"New conversation").toLowerCase().includes(historyQuery.trim().toLowerCase()));
@@ -394,6 +397,7 @@ export default function SparkWorkspace() {
             </div>
             <p style={{margin:"-12px 0 18px",fontSize:10,lineHeight:1.6,color:"#9294a0"}}>The five catalogue models are currently listed at zero input and output price. Provider retention and training protections vary; do not submit sensitive or confidential information.</p>
             <div role="status" style={{padding:"10px 12px",margin:"0 0 12px",border:"1px solid #51452f",borderRadius:8,background:"#d6ad630b",color:"#d7bd84",fontSize:10,lineHeight:1.6}}>{chatStatusLoading?"Checking chat availability…":chatStatusMessage}</div>
+            {useKnowledgeBaseContext&&<div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,padding:"9px 12px",margin:"0 0 10px",border:"1px solid #51452f",borderRadius:8,background:"#d6ad630b",color:"#e3c47f",fontSize:10}}><span><BookOpen size={13} style={{display:"inline",verticalAlign:"middle",marginRight:6}}/>Private Knowledge Base context is enabled for this conversation.</span><button onClick={()=>setUseKnowledgeBaseContext(false)} style={{border:"1px solid #51452f",borderRadius:6,padding:"5px 8px",background:"#17181f",color:"#d8c18d"}}>Turn off</button></div>}
             {workspaceError&&<div className="chat-error" role="alert">{workspaceError}</div>}
             {attachedFile&&<div style={{display:"flex",alignItems:"center",gap:8,padding:"9px 11px",margin:"0 0 10px",border:"1px solid #51452f",borderRadius:8,color:"#e3c47f",fontSize:10}}><Paperclip size={13}/><span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",maxWidth:"45%"}}>{attachedFile.name}</span><small style={{color:"#9a968d",flex:1}}>{attachedFile.text.length.toLocaleString()} characters extracted locally</small><button onClick={()=>setAttachedFile(null)} aria-label="Remove attachment"><X size={13}/></button></div>}
             {attachmentError&&<div className="chat-error" role="alert">{attachmentError}</div>}
@@ -525,11 +529,11 @@ export default function SparkWorkspace() {
             <p className="hub-foot">Model descriptions are concise directory labels, not independent benchmark claims. Provider health is checked when a request is attempted; uptime is not guaranteed. Provider maximum output is not the Spark AI per-request cap: Standard is capped at 768 output tokens, while Premium, Administrator and Founder are capped at 1,500. Model access remains subject to account quotas and workspace activation settings.</p>
           </div>
         ) : active === "AI Studio" ? (
-          <AIStudio chatAvailable={chatAvailable} onUsePrompt={value=>{setPrompt(value);setActive("Workspace");setMobileNav(false);}} />
+          <AIStudio chatAvailable={chatAvailable} onUsePrompt={value=>{void newConversation().then(created=>{if(created)setPrompt(value);});}} />
         ) : active === "AI Agents" ? (
-          <StudioBuilder mode="agents" />
+          <AIAgents chatAvailable={chatAvailable} onUsePrompt={value=>{void newConversation().then(created=>{if(created)setPrompt(value);});}} />
         ) : active === "Knowledge Base" ? (
-          <KnowledgeBase />
+          <KnowledgeBase chatAvailable={chatAvailable} onUsePrompt={value=>{void newConversation().then(created=>{if(created){setUseKnowledgeBaseContext(true);setPrompt(value);}});}} />
         ) : active === "Usage" ? (
           <div className="usage-page">
             <style jsx>{`
