@@ -147,7 +147,7 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
   finally{setMemorySaving(false)}
  };
  const startNewMemory=()=>{setMemoryId(null);setMemoryTitle("");setMemoryCategory("preferences");setMemoryContent("");setMemoryError("");setMemoryNotice("")};
- const planName=usageSummary?.plan==="premium"?"Premium":usageSummary?.plan==="founder"?"Founder":usageSummary?.plan==="admin"?"Administrator":"Standard";
+ const planName=usageSummary?.plan==="premium"?"Premium":"Standard";
  const limit=(value:number|null|undefined)=>value===null?"Unlimited":value===undefined?"—":value.toLocaleString();
  return <div className="settings-page">
   <style jsx>{`
