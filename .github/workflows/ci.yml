@@ -34,3 +34,9 @@ jobs:
         run: npm run lint
       - name: Production build
         run: npm run build
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check Administrator Edge Function
+        run: deno check --no-lock supabase/functions/spark-ai-admin/index.ts
