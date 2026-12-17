@@ -31,6 +31,7 @@ Each portal must have independent navigation, layout and server-enforced permiss
 - [x] Dedicated user-facing navigation.
 - [x] Authenticated workspace and owner-scoped conversations.
 - [x] Conversation history: search, rename, archive, restore, export and permanent deletion.
+- [x] Private Saved Items library with response bookmarking, search, copy, rename and delete.
 - [x] Usage dashboard and per-model usage summary.
 - [x] User profile and AI preference settings.
 - [x] Model Hub with live zero-price checks and server-side database allowlisting.
@@ -70,6 +71,7 @@ Each portal must have independent navigation, layout and server-enforced permiss
 - [x] Agent drafts and workflow versioning.
 - [x] Agent execution and external actions remain disabled.
 - [ ] Verify save, edit, version and owner-isolation behavior.
+- [ ] Verify Saved Items owner isolation, limit enforcement and source-conversation handling.
 
 ### Personal memory and settings
 
