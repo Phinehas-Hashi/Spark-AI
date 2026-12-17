@@ -153,11 +153,13 @@ The User Portal must match the previously approved charcoal, gold and violet wor
 
 ## Deployment gate
 
-Only after all acceptance tests pass:
-1. Review the complete diff and security-sensitive code.
-2. Apply the Spark AI preview-only migrations and deploy the updated preview Edge Functions.
-3. Re-enable the single Vercel preview deployment and remove the branch deployment lock.
-4. Deploy one Vercel preview for final user acceptance.
-5. Keep the branch open; no merge to main or production promotion without explicit approval.
+Before the first preview deployment:
+1. Complete every User Portal feature and responsive layout.
+2. Review the complete diff and security-sensitive code.
+3. Pass latest-commit typecheck, lint and production build.
+4. Review and apply Spark AI preview-only migrations; deploy the required preview Edge Functions.
+5. Re-enable Vercel preview deployment for this branch only and deploy one preview for manual acceptance.
+6. Complete the manual acceptance tests above on that preview. Fix any blockers before declaring Portal 1 accepted.
+7. Keep the branch open; no merge to main or production promotion without explicit approval.
 
 The Spark Stack Academy project and database must remain untouched.
