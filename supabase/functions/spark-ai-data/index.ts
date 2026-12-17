@@ -25,7 +25,7 @@ Deno.serve(async(request:Request)=>{
  if(secret.startsWith("sb_secret_"))clientOptions.global={headers:{Authorization:""}};
  const db=createClient(url,secret,clientOptions as Parameters<typeof createClient>[2]);
  const action=typeof body.action==="string"?body.action:"";
- const userPortalActions=new Set(["get_settings","save_settings","save_preferences","list_conversations","create_conversation","get_conversation","archive_conversation","delete_conversation","restore_conversation","rename_conversation","list_saved_items","save_saved_item","update_saved_item","delete_saved_item","get_user_memory","set_user_memory_enabled","save_user_memory","delete_user_memory","clear_user_memory","prepare_chat","complete_chat","release_chat","save_assistant","list_workflows","save_workflow","list_workflow_versions","list_agents","save_agent"]);
+ const userPortalActions=new Set(["get_settings","save_settings","save_preferences","list_conversations","create_conversation","get_conversation","archive_conversation","delete_conversation","restore_conversation","rename_conversation","list_saved_items","save_saved_item","update_saved_item","delete_saved_item","get_user_memory","set_user_memory_enabled","save_user_memory","delete_user_memory","clear_user_memory","get_model_policy","get_chat_status","prepare_chat","complete_chat","release_chat","save_assistant","list_workflows","save_workflow","list_workflow_versions","list_agents","save_agent"]);
  if(userPortalActions.has(action)){
   const {data:portalMember,error:portalMemberError}=await db.from("workspace_members").select("role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();
   if(portalMemberError)return reply({error:"User Portal membership could not be verified."},503);
