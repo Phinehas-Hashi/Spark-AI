@@ -14,16 +14,17 @@ The current development priority is Portal 1 only. Administrator and Founder con
 
 ## User Portal
 
-- Next.js 15 App Router, React 19 and TypeScript.
-- Approved charcoal, gold and violet design system.
-- Authenticated chat workspace with persistent owner-scoped conversations.
-- Five free-model catalogue entries with live zero-price checks and server-side model allowlisting.
-- AI Studio task starters and private workflow drafts.
-- User-owned agent drafts and templates; execution remains disabled.
-- Private Knowledge Base with document retrieval, OCR, download, deletion and retention.
+- Premium charcoal, gold and violet interface with responsive workspace layout.
+- Authenticated chat workspace with owner-scoped conversations and a right-side model/usage panel.
+- Five free-model catalogue entries with live zero-price checks and database/server-side model allowlisting.
+- Model Hub capability filters and provider data-handling notices.
+- AI Studio: Code Studio, Document Lab, Data & Analyse, Image Studio prompt design and App Builder briefs.
+- Six specialist agent starters and private agent drafts; execution remains disabled.
+- Private Knowledge Base with keyword search, source-grounded chat, download, deletion and retention.
+- OCR and local semantic indexing are opt-in to avoid unexpected mobile-data downloads.
 - Conversation history with search, rename, archive, restore, export and permanent deletion.
-- Daily/monthly quotas, usage and per-model request summaries.
-- Profile, personalization, default-model and privacy settings.
+- Daily/monthly quotas, per-request token caps and per-model request summaries.
+- Settings with profile, AI preferences, opt-in personal memory, model access, usage and privacy controls.
 
 ## Model and provider policy
 
@@ -69,6 +70,6 @@ npm run build
 
 ## Deployment gate
 
-No preview deployment until the complete User Portal acceptance checklist passes. No merge to `main`, production deployment, provider activation or Academy project changes without explicit approval.
+No preview deployment until the complete User Portal acceptance checklist passes. The development branch has a Vercel deployment lock and preview protection. No merge to `main`, production deployment, provider activation or Academy project changes without explicit approval.
 
 See [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) and [docs/USER_PORTAL_ACCEPTANCE.md](docs/USER_PORTAL_ACCEPTANCE.md).
