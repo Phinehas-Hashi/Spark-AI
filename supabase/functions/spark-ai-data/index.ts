@@ -147,7 +147,7 @@ Deno.serve(async(request:Request)=>{
    }
    const {error:se}=await db.from("messages").insert({conversation_id:id,owner_uid:uid,role:"user",content:message});
    if(se){await db.rpc("release_chat_reservation",{p_owner_uid:uid,p_reservation_id:reservation.reservationId});throw se;}
-   return reply({conversation,history:historyRows,reservationId:reservation.reservationId,plan:reservation.plan,maxOutputTokens:reservation.maxOutputTokens,remaining:{dailyRequests:Math.max(0,reservation.dailyLimit-reservation.dailyUsed),monthlyRequests:Math.max(0,reservation.monthlyLimit-reservation.monthlyUsed)}});
+   return reply({conversation,history:historyRows,reservationId:reservation.reservationId,plan:reservation.plan,maxOutputTokens:reservation.maxOutputTokens,remaining:{dailyRequests:reservation.dailyLimit===null?null:Math.max(0,reservation.dailyLimit-reservation.dailyUsed),monthlyRequests:reservation.monthlyLimit===null?null:Math.max(0,reservation.monthlyLimit-reservation.monthlyUsed)}});
   }
   if(action==="complete_chat"){
    const reservationId=typeof body.reservationId==="string"?body.reservationId:"";
