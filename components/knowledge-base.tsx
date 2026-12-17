@@ -356,4 +356,6 @@ export default function KnowledgeBase({chatAvailable,onUsePrompt}:{chatAvailable
        <div className="kb-chat-status">{chatAvailable?"Your question will be matched against your private indexed documents. Source titles and page references are included when available.":"Chat is paused while preview safeguards are being completed. You can prepare your question here."}</div>
       </aside>
      </div>
-
+    </div>
+  );
+}
