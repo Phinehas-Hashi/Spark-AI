@@ -22,7 +22,7 @@ import {
   Activity, ArrowUp, Bot, BookOpen, BrainCircuit, ChevronRight,
   Code2, FileText, FolderOpen, Globe2, History, Layers3, Menu, MessageSquare,
   Paperclip, Plus, Send, Settings2, Sparkles, WandSparkles, LogOut, UserRound,
-  Bookmark, ShieldCheck, X, Zap
+  Bookmark, ShieldCheck, Flag, X, Zap
 } from "lucide-react";
 
 const navigation: Array<{label:string;icon:LucideIcon;section:string}> = [
@@ -37,7 +37,7 @@ const navigation: Array<{label:string;icon:LucideIcon;section:string}> = [
   { label: "Settings", icon: Settings2, section: "MANAGE" },
   { label: "Verification", icon: ShieldCheck, section: "MANAGE" },
   { label: "Support", icon: ShieldCheck, section: "MANAGE" },
-  { label: "Report a concern", icon: ShieldCheck, section: "MANAGE" }
+  { label: "Report a concern", icon: Flag, section: "MANAGE" }
 ];
 
 const prompts = [
