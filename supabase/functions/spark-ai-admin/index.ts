@@ -17,7 +17,7 @@ Deno.serve(async(req:Request)=>{
  const db=createClient(url,secret,opts as Parameters<typeof createClient>[2]);
  let body:Record<string,unknown>;try{const raw=await req.text();if(raw.length>12000)return reply({error:"Request too large."},413);body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return reply({error:"Invalid request."},400)}catch{return reply({error:"Invalid JSON request."},400)}
  const action=typeof body.action==="string"?body.action:"";
- const freshAuthActions=["reply_support_ticket","set_support_ticket_status","review_verification_request","create_verification_download","update_moderation_report","add_moderation_internal_note","create_invitation","revoke_invitation","revoke_own_invitation","set_member_status","change_member_role","remove_member","list_audit","set_platform_controls","request_ownership_transfer","respond_ownership_transfer"];
+ const freshAuthActions=["save_shared_knowledge_resource","set_shared_knowledge_resource_status","reply_support_ticket","set_support_ticket_status","review_verification_request","create_verification_download","update_moderation_report","add_moderation_internal_note","create_invitation","revoke_invitation","revoke_own_invitation","set_member_status","change_member_role","remove_member","list_audit","set_platform_controls","request_ownership_transfer","respond_ownership_transfer"];
  const authTime=typeof claims.auth_time==="number"?claims.auth_time:0;
  if(freshAuthActions.includes(action)&&(!authTime||Date.now()/1000-authTime>1800))return reply({error:"Confirm your identity again through the private access page before this privileged operation."},401);
  try{
@@ -37,6 +37,58 @@ Deno.serve(async(req:Request)=>{
   }
   if(!active||(!founder&&!admin))return reply({error:"Workspace administration access is required."},403);
 
+  if(action==="list_shared_knowledge_resources"){
+   if(!admin)return reply({error:"Only an active Administrator may manage shared knowledge resources."},403);
+   const status=typeof body.status==="string"?body.status:"";
+   if(status&& !["draft","published","archived"].includes(status))return reply({error:"Invalid resource status filter."},400);
+   let query=db.from("shared_knowledge_resources").select("id,title,summary,category,tags,status,created_by,updated_by,published_by,published_at,created_at,updated_at").eq("workspace_key","spark-ai").order("updated_at",{ascending:false}).limit(200);
+   if(status)query=query.eq("status",status);
+   const {data,error}=await query;if(error)throw error;
+   return reply({resources:data??[]});
+  }
+  if(action==="get_shared_knowledge_resource"){
+   if(!admin)return reply({error:"Only an active Administrator may manage shared knowledge resources."},403);
+   const id=typeof body.resourceId==="string"?body.resourceId:"";
+   if(!/^[0-9a-f-]{36}$/i.test(id))return reply({error:"Invalid resource reference."},400);
+   const {data,error}=await db.from("shared_knowledge_resources").select("id,title,summary,category,tags,status,content_markdown,created_by,updated_by,published_by,published_at,created_at,updated_at").eq("workspace_key","spark-ai").eq("id",id).maybeSingle();
+   if(error)throw error;if(!data)return reply({error:"Shared resource not found."},404);
+   return reply({resource:data});
+  }
+  if(action==="save_shared_knowledge_resource"){
+   if(!admin)return reply({error:"Only an active Administrator may manage shared knowledge resources."},403);
+   const id=typeof body.resourceId==="string"?body.resourceId:"";
+   const title=typeof body.title==="string"?body.title.trim():"";
+   const summary=typeof body.summary==="string"?body.summary.trim():"";
+   const category=typeof body.category==="string"?body.category:"";
+   const content=typeof body.contentMarkdown==="string"?body.contentMarkdown.trim():"";
+   const tags=Array.isArray(body.tags)?body.tags.filter((x):x is string=>typeof x==="string").map(x=>x.trim().toLowerCase()).filter(Boolean).slice(0,12):[];
+   const categories=["getting_started","account_and_security","models_and_usage","workspace_features","policies_and_safety","troubleshooting","announcements","other"];
+   if((id&&!/^[0-9a-f-]{36}$/i.test(id))||title.length<3||title.length>180||summary.length>500||!categories.includes(category)||content.length<1||content.length>100000||tags.some(x=>x.length>32))return reply({error:"Check the title, summary, category, tags and content limits."},400);
+   const values={title,summary,category,content_markdown:content,tags,updated_by:uid,updated_at:new Date().toISOString()};
+   let resource;
+   if(id){
+    const {data,error}=await db.from("shared_knowledge_resources").update(values).eq("workspace_key","spark-ai").eq("id",id).select("id,title,summary,category,tags,status,published_at,updated_at").maybeSingle();
+    if(error)throw error;if(!data)return reply({error:"Shared resource not found."},404);resource=data;
+   }else{
+    const {data,error}=await db.from("shared_knowledge_resources").insert({...values,workspace_key:"spark-ai",created_by:uid,status:"draft"}).select("id,title,summary,category,tags,status,published_at,updated_at").single();
+    if(error)throw error;resource=data;
+   }
+   const {error:auditError}=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,action:id?"shared_knowledge_resource_updated":"shared_knowledge_resource_created",metadata:{resource_id:resource.id,category}});
+   if(auditError)throw auditError;
+   return reply({resource},id?200:201);
+  }
+  if(action==="set_shared_knowledge_resource_status"){
+   if(!admin)return reply({error:"Only an active Administrator may manage shared knowledge resources."},403);
+   const id=typeof body.resourceId==="string"?body.resourceId:"",status=typeof body.status==="string"?body.status:"";
+   if(!/^[0-9a-f-]{36}$/i.test(id)||!["draft","published","archived"].includes(status))return reply({error:"Choose a valid resource and status."},400);
+   const values:Record<string,unknown>={status,updated_by:uid,updated_at:new Date().toISOString()};
+   if(status==="published"){values.published_by=uid;values.published_at=new Date().toISOString();}
+   const {data,error}=await db.from("shared_knowledge_resources").update(values).eq("workspace_key","spark-ai").eq("id",id).select("id,title,status,published_at,updated_at").maybeSingle();
+   if(error)throw error;if(!data)return reply({error:"Shared resource not found."},404);
+   const {error:auditError}=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,action:"shared_knowledge_resource_status_changed",metadata:{resource_id:id,status}});
+   if(auditError)throw auditError;
+   return reply({resource:data});
+  }
   if(action==="list_moderation_reports"){
    if(!admin)return reply({error:"Administrator moderation access is required."},403);
    const status=typeof body.status==="string"?body.status:"";
