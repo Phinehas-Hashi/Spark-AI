@@ -95,17 +95,17 @@ export default function SparkWorkspace() {
     async function checkPrivilegedRoute() {
       try {
         const token = await user!.getIdToken();
-        const response = await fetch("/api/admin/workspace?view=workspace", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+        const response = await fetch("/api/usage", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
         if (!live) return;
         if (!response.ok) throw new Error("Your Spark AI workspace membership could not be verified.");
         {
           const data = await response.json();
-          const role = data.member?.role;
+          const role = data.plan;
           if (role === "founder" || role === "admin") {
             router.replace("/private-access");
             return;
           }
-          if(typeof role!=="string"||!role)throw new Error("This account does not have an active Spark AI workspace membership.");
+          if(role!=="free"&&role!=="premium")throw new Error("This account does not have an active Standard or Premium User Portal entitlement.");
         }
       } catch (error) { if(live)setWorkspaceAccessError(error instanceof Error?error.message:"User Portal access could not be verified."); }
       if (live) setPrivilegedCheckDone(true);
