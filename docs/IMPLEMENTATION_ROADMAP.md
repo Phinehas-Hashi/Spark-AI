@@ -164,6 +164,8 @@ Detailed security and manual acceptance matrix: `docs/PORTAL_2_SECURITY_TEST_MAT
 - [x] Administrator resource list/detail, create/edit, category and tag management, draft/publish/unpublish/archive lifecycle.
 - [x] Editing a published resource automatically returns it to draft so unreviewed edits are not immediately exposed.
 - [x] Recent-auth required for create/edit/publish/unpublish/archive actions; server-side active Administrator role checks.
+- [x] Resource mutations and metadata-only audit writes are transactional; editing a published resource returns it to draft.
+- [x] Rollback-only SQL test passed for create, publish, edit-to-draft and three audit entries; no test rows retained.
 - [x] Member API exposes only published resources to active Standard/Premium workspace members.
 - [x] Shared Library is a separate User Portal navigation destination and does not read personal Knowledge Base documents, chunks, embeddings, or storage.
 - [ ] Add automated tests for admin role denial, member role/status denial, guessed IDs, draft/archive invisibility, and published visibility.
