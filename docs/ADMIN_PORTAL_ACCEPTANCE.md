@@ -43,12 +43,14 @@ The code is committed but not deployed. Do not present verification or moderatio
 - [x] User Portal report form accepts a user-selected category, source type, optional excerpt, and explanation; it does not automatically read or attach private conversations.
 - [x] User report history and detail are scoped to the authenticated reporter UID; internal reviewer notes and event details are never returned to reporters.
 - [x] Administrator queue and detail expose only submitted report fields and user-provided excerpts, not conversation retrieval APIs.
-- [x] Administrator review actions require recent authentication and support in-review, needs-information, Founder escalation, resolution, and dismissal.
+- [x] Administrator review actions require recent authentication and support in-review, Founder escalation, resolution, and dismissal.
 - [x] Internal notes and status changes are recorded in report events and metadata-only workspace audit events.
 - [x] Rate limit: up to five reports per member per 24 hours; report description and excerpt sizes are bounded.
 - [x] Administrator moderation actions do not include suspension, role changes, quota changes, model controls, or platform enforcement. Those remain Founder-controlled.
-- [ ] Add end-to-end tests for ownership isolation, admin-role denial, forged report IDs, rate limits, and status transitions.
-- [ ] Add user-facing moderation disclosure/help guidance and final review of retention requirements for report text.
+- [ ] Add end-to-end tests for ownership isolation, admin-role denial, forged report IDs, concurrent rate-limit attempts, and status transitions.
+- [x] User-facing disclosure explains submitted-data scope, the lack of automatic private-conversation access, and the lack of email notifications.
+- [ ] Define and implement a retention/deletion period for report descriptions and user-submitted excerpts before production use.
+- [ ] Make the five-per-24-hour limit concurrency-safe so simultaneous submissions cannot exceed the cap.
 - [ ] Deploy Edge Functions only after clean CI and security review; no preview deployment yet.
 
 ## Acceptance checklist
@@ -93,7 +95,16 @@ The code is committed but not deployed. Do not present verification or moderatio
 - [ ] Retention/deletion rules are documented and enforced before production use.
 - [ ] MIME type, size, filename, and content signature checks pass; rate limits and malware scanning/quarantine policy are implemented.
 
-### Moderation acceptance (implementation present; tests pending)\n- [ ] Member can submit a report with valid category/source and a bounded description.\n- [ ] Member can list/retrieve only their own reports.\n- [ ] Admin queue shows only user-submitted report fields and the selected excerpt; it cannot retrieve the associated private conversation.\n- [ ] Standard/Premium users and suspended admins cannot access moderation admin APIs.\n- [ ] Admin can triage, add internal notes, resolve/dismiss, or escalate to Founder; no admin enforcement controls are exposed.\n- [ ] Internal notes and events are hidden from the reporting member.\n- [ ] Five-per-day report limit and input bounds are enforced server-side.\n\n### Support Tickets
+### Moderation acceptance (implementation present; tests pending)
+- [ ] Member can submit a report with valid category/source and a bounded description.
+- [ ] Member can list/retrieve only their own reports.
+- [ ] Admin queue shows only user-submitted report fields and the selected excerpt; it cannot retrieve the associated private conversation.
+- [ ] Standard/Premium users and suspended admins cannot access moderation admin APIs.
+- [ ] Admin can triage, add internal notes, resolve/dismiss, or escalate to Founder; no admin enforcement controls are exposed.
+- [ ] Internal notes and events are hidden from the reporting member.
+- [ ] Five-per-day report limit and input bounds are enforced server-side.
+
+### Support Tickets
 - [ ] Standard/Premium user can submit a ticket with validated subject, category, and message.
 - [ ] User can list only their own tickets and retrieve only their own non-internal messages.
 - [ ] User can reply only to their own ticket; closed tickets reject further replies.
@@ -125,20 +136,17 @@ The code is committed but not deployed. Do not present verification or moderatio
 - [ ] Client-supplied role, UID, plan, quota, or permission values cannot elevate access.
 - [ ] Administrator cannot access Founder audit records, provider credentials, model policy, quotas, emergency controls, or ownership workflows.
 - [ ] Supabase private-schema tables remain inaccessible to `anon` and `authenticated` roles.
-- [ ] Deno type-check for both changed Edge Functions, Next.js type-check, lint, and production build pass on the final branch commit.
+- [ ] Deno type-check for all changed Edge Functions, Next.js type-check, lint, and production build pass on the final branch commit.
 - [ ] User Portal Support Center is manually tested after its addition; the earlier Portal 1 acceptance does not cover this new feature.
 - [ ] Preview Edge Function deployment and one Vercel preview are performed only after the full Portal 2 implementation and static review are complete.
 - [ ] Manual acceptance tests pass on that single preview before Portal 2 is marked accepted.
 
 ## Not implemented — do not present as available
 
-The following proposed modules do not yet have complete data models and authorized user submission flows:
-- Account verification requests
-- Moderation reports and case handling
-- Support tickets and replies
-- Shared Knowledge Base resources
+The following module is not yet implemented:
+- Shared Knowledge Base resources and access controls.
 
-They require a secure schema, user-facing submission and status flows, server-side authorization, retention rules where applicable, and acceptance tests before being added to the Administrator Portal.
+Account verification, moderation, and support-ticket workflows are present in code but remain unavailable until their outstanding security tests, retention decisions, CI checks, Edge Function deployment, and manual acceptance are complete.
 
 ## Release safeguards
 
