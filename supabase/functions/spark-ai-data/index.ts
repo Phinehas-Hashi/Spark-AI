@@ -510,7 +510,7 @@ Deno.serve(async(request:Request)=>{
   }
   if(action==="create_verification_upload"){
    const requestId=typeof body.requestId==="string"?body.requestId:"",evidenceType=typeof body.evidenceType==="string"?body.evidenceType:"",filename=typeof body.filename==="string"?body.filename.trim().slice(0,180):"",contentType=typeof body.contentType==="string"?body.contentType:"",byteSize=Number(body.byteSize);
-   if(!/^[0-9a-f-]{36}$/i.test(requestId)||!filename||/[\\/\\\\\\x00-\\x1f]/.test(filename)||!["application/pdf","image/jpeg","image/png"].includes(contentType)||!Number.isInteger(byteSize)||byteSize<1||byteSize>15728640)return reply({error:"Choose a valid PDF, JPEG or PNG file up to 15 MB."},400);
+   if(!/^[0-9a-f-]{36}$/i.test(requestId)||!filename||filename.includes("/")||filename.includes(String.fromCharCode(92))||/[\u0000-\u001f]/.test(filename)||!["application/pdf","image/jpeg","image/png"].includes(contentType)||!Number.isInteger(byteSize)||byteSize<1||byteSize>15728640)return reply({error:"Choose a valid PDF, JPEG or PNG file up to 15 MB."},400);
    const {data:request,error:re}=await db.from("verification_requests").select("id,verification_type,status").eq("id",requestId).eq("workspace_key","spark-ai").eq("owner_uid",uid).maybeSingle();if(re)throw re;if(!request)return reply({error:"Verification request not found."},404);
    if(!["submitted","in_review","needs_information"].includes(request.status))return reply({error:"Evidence cannot be added to this request."},409);
    const allowed:Record<string,string[]>={identity:["government_id_front","government_id_back","selfie"],professional:["professional_certificate","professional_license","other"],institutional:["institution_registration","institution_letter","other"]};
