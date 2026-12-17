@@ -1,6 +1,6 @@
 # Spark AI — Portal 1 User Portal acceptance
 
-**Status:** In progress. Portal 1 implementation is not complete. No Vercel preview deployment is permitted until the implementation checklist, CI, security review and migration review pass. Once that gate passes, deploy one preview and complete the manual acceptance tests below.
+**Status:** ACCEPTED by user on 17 December 2026. User reports that all manual acceptance tests on the Portal 1 preview passed. The implementation, preview, and user acceptance gates are complete. The branch remains open; no merge to `main`, production deployment, or chat activation is authorized.
 
 ## Scope
 
@@ -154,15 +154,12 @@ The User Portal must match the previously approved charcoal, gold and violet wor
 - [ ] GitHub Actions typecheck, lint and build all pass on the latest branch commit.
 - [ ] Database migration and Edge Function diff are reviewed before preview deployment.
 
-## Deployment gate
+## Acceptance result
 
-Before the first preview deployment:
-1. Complete every User Portal feature and responsive layout.
-2. Review the complete diff and security-sensitive code.
-3. Pass latest-commit typecheck, lint and production build.
-4. Review and apply Spark AI preview-only migrations; deploy the required preview Edge Functions.
-5. Re-enable Vercel preview deployment for this branch only and deploy one preview for manual acceptance.
-6. Complete the manual acceptance tests above on that preview. Fix any blockers before declaring Portal 1 accepted.
-7. Keep the branch open; no merge to main or production promotion without explicit approval.
-
-The Spark Stack Academy project and database must remain untouched.
+- User confirmed all manual acceptance tests passed on the deployed Portal 1 preview on 17 December 2026.
+- The preview deployment was verified READY for the accepted branch commit.
+- GitHub CI passed typecheck, lint and production build before acceptance.
+- Spark AI preview-only migrations and required preview Edge Functions were applied and verified.
+- Chat remains disabled; paid models, paid fallbacks and external execution remain blocked.
+- Portal 1 is accepted. Keep the branch open. No merge to `main`, production promotion, provider activation or work on Portal 2/3 is implied by this acceptance.
+- Spark Stack Academy project and database remain untouched.
