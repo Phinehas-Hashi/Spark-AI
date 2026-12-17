@@ -10,7 +10,7 @@ import StudioBuilder from "@/components/studio-builder";
 import SettingsCenter, { defaultPersonalization } from "@/components/settings-center";
 import AIStudio from "@/components/ai-studio";
 import {extractChatAttachment,type ChatAttachment} from "@/lib/knowledge/chat-attachment";
-import {DEFAULT_FREE_CHAT_MODEL,isFreeChatModel} from "@/lib/spark-ai/models";
+import {DEFAULT_FREE_CHAT_MODEL,isFreeChatModel,FREE_CHAT_MODELS} from "@/lib/spark-ai/models";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import type { LucideIcon } from "lucide-react";
@@ -44,7 +44,7 @@ export default function SparkWorkspace() {
   const [selectedModel, setSelectedModel] = useState<string>(DEFAULT_FREE_CHAT_MODEL);
   const [profileDisplayName, setProfileDisplayName] = useState("");
   const [personalization, setPersonalization] = useState(defaultPersonalization);
-  const [usageSummary, setUsageSummary] = useState<{today:{requests:number;inputTokens:number;outputTokens:number};last30Days:{requests:number;inputTokens:number;outputTokens:number};month?:{requests:number;inputTokens:number;outputTokens:number};plan?:"free"|"premium"|"founder"|"admin";aiEnabled?:boolean;limits?:{dailyRequests:number|null;monthlyRequests:number|null;maxInputTokens:number;maxOutputTokens:number};remaining?:{dailyRequests:number|null;monthlyRequests:number|null}}|null>(null);
+  const [usageSummary, setUsageSummary] = useState<{today:{requests:number;inputTokens:number;outputTokens:number};last30Days:{requests:number;inputTokens:number;outputTokens:number};month?:{requests:number;inputTokens:number;outputTokens:number};modelUsage?:Array<{model:string;requests:number}>;plan?:"free"|"premium"|"founder"|"admin";aiEnabled?:boolean;limits?:{dailyRequests:number|null;monthlyRequests:number|null;maxInputTokens:number;maxOutputTokens:number};remaining?:{dailyRequests:number|null;monthlyRequests:number|null}}|null>(null);
   const [usageLoading, setUsageLoading] = useState(false);
   const [usageError, setUsageError] = useState("");
   const [usageRefreshKey, setUsageRefreshKey] = useState(0);
@@ -541,6 +541,7 @@ export default function SparkWorkspace() {
               .usage-card strong{display:block;color:#f0ece4;font:700 28px Manrope,sans-serif;letter-spacing:-1px}
               .usage-card span{display:block;color:#858794;font-size:10px;margin-top:6px}
               .usage-plan{padding:19px 20px;border:1px solid #51452f;border-radius:11px;background:#d6ad630b;margin-bottom:13px}
+              .usage-models{padding:18px 20px;border:1px solid #302f37;border-radius:11px;background:#14151b;margin:0 0 14px}.usage-models h2{font:650 14px Manrope,sans-serif;margin:0 0 12px}.usage-model-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #292a32;font-size:10px}.usage-model-row:first-of-type{border-top:0}.usage-model-row small{display:block;color:#858794;font-size:9px;margin-top:4px}
               .usage-plan-top{display:flex;justify-content:space-between;gap:12px;align-items:center}.usage-plan strong{color:#e6c27d;font-size:12px}
               .usage-plan em{font-style:normal;font-size:9px;letter-spacing:1px;color:#c9a86a}.usage-plan p{color:#a4a2a2;font-size:10px;line-height:1.7;margin:10px 0 0}
               .usage-note{padding:14px 16px;border:1px solid #34323a;border-radius:9px;background:#15161c;color:#9697a1;font-size:10px;line-height:1.7}
@@ -558,6 +559,7 @@ export default function SparkWorkspace() {
               <div className="usage-card"><small>THIS MONTH · REQUESTS</small><strong>{usageLoading ? "—" : (usageSummary?.month?.requests ?? 0).toLocaleString()}</strong><span>Requests recorded this month</span></div>
               <div className="usage-card"><small>THIS MONTH · TOKENS</small><strong>{usageLoading ? "—" : ((usageSummary?.month?.inputTokens ?? 0)+(usageSummary?.month?.outputTokens ?? 0)).toLocaleString()}</strong><span>Input and output tokens this month</span></div>
             </div>
+            <section className="usage-models"><h2>Model usage · last 30 days</h2>{usageLoading?<p className="muted">Loading model usage…</p>:usageSummary?.modelUsage?.length?usageSummary.modelUsage.map(item=>{const model=FREE_CHAT_MODELS.find(candidate=>candidate.id===item.model);return <div className="usage-model-row" key={item.model}><span><strong>{model?.name||item.model}</strong><small>{model?.provider||item.model.split("/")[0]}</small></span><strong>{item.requests.toLocaleString()} requests</strong></div>}):<p className="muted">No assistant responses have been recorded in the last 30 days.</p>}</section>
             <div className="usage-note">{usageLoading ? "Loading usage records…" : "Usage reporting reads private daily records. Daily and monthly limits are enforced before provider calls. Model availability and zero pricing can change; paid-model fallback is blocked."}</div>
           </div>
         ) : active === "Settings" ? (
