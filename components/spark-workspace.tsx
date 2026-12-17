@@ -316,7 +316,6 @@ export default function SparkWorkspace() {
   const historySource=historyFilter==="archived"?archivedConversations:conversations;
   const filteredConversations=historySource.filter(item=>(item.title||"New conversation").toLowerCase().includes(historyQuery.trim().toLowerCase()));
   const accountLabel = profileDisplayName || user.displayName || user.email || "Spark account";
-  const filteredConversations = conversations.filter(item => (item.title || "New conversation").toLowerCase().includes(historyQuery.trim().toLowerCase()));
 
   return (
     <main className="app-shell" data-density={personalization.density}>
