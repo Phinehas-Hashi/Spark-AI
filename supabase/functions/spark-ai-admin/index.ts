@@ -193,11 +193,9 @@ Deno.serve(async(req:Request)=>{
    if(ee)throw ee;if(!evidence)return reply({error:"Verification evidence not found."},404);
    if(evidence.scan_status==="rejected")return reply({error:"This evidence file was rejected and cannot be cleared."},409);
    if(evidence.scan_status==="cleared")return reply({cleared:true,alreadyCleared:true});
-   const now=new Date().toISOString();
-   const {data:updated,error}=await db.from("verification_evidence").update({scan_status:"cleared",scanned_by:uid,scanned_at:now,scan_method:"manual_external"}).eq("id",evidenceId).eq("request_id",requestId).eq("scan_status","quarantined").select("id,scan_status,scanned_at").single();
-   if(error)throw error;
-   const {error:logError}=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,target_uid:evidence.owner_uid,action:"verification_evidence_manual_scan_attested",metadata:{request_id:requestId,evidence_id:evidenceId,scan_method:"manual_external"}});
-   if(logError)throw logError;
+   const {data:rows,error}=await db.rpc("clear_verification_evidence",{p_actor_uid:uid,p_request_id:requestId,p_evidence_id:evidenceId,p_attested:true});
+   if(error){if(error.message?.includes("verification_evidence_not_found"))return reply({error:"Verification evidence not found."},404);if(error.message?.includes("verification_evidence_rejected"))return reply({error:"This evidence file was rejected and cannot be cleared."},409);if(error.message?.includes("invalid_verification_scan_attestation"))return reply({error:"Confirm the manual scan attestation."},400);throw error;}
+   const updated=Array.isArray(rows)?rows[0]:rows;
    return reply({cleared:true,evidence:updated});
   }
   if(action==="create_verification_download"){
