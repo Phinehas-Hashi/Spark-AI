@@ -47,6 +47,6 @@ export default function VerificationCenter(){
  {selected.status==="needs_information"&&<div style={{marginTop:16}}><div className="vc-field"><label>Additional information requested by the reviewer</label><textarea value={note} onChange={e=>setNote(e.target.value)} maxLength={2000} placeholder="Provide the requested clarification…"/></div><button className="vc-btn" disabled={busy||!note.trim()} onClick={()=>void resubmit()}>Send additional information</button></div>}
  {canUpload&&<div className="vc-actions"><button className="vc-btn vc-secondary" disabled={busy} onClick={()=>void withdraw()}>Withdraw request</button></div>}
  </section>}
- <p className="vc-muted"><ShieldCheck size={13} style={{verticalAlign:"middle",marginRight:6}}/>Verification documents are stored in a private bucket. Do not upload documents unrelated to the selected verification category.</p>
+ <p className="vc-muted"><ShieldCheck size={13} style={{verticalAlign:"middle",marginRight:6}}/>Verification documents are stored in a private quarantine bucket. No automated malware scanner is connected; authorized reviewers must download and manually scan each file before approval. Do not upload documents unrelated to the selected verification category.</p>
  </main>
 }
