@@ -141,6 +141,7 @@ Each portal must have independent navigation, layout and server-enforced permiss
 - [x] Add 90-day evidence retention after final decision/withdrawal and orphaned signed-upload cleanup after 24 hours to the existing daily retention worker (01:30 UTC).
 - [x] Enforce request/upload rate limits: 3 verification requests per 24 hours, 5 signed upload links per hour, 8 files per request.\n- [x] Quarantine all evidence by default; only short-lived attachment downloads are available to Administrators. A recent-auth manual antivirus-scan attestation is required before evidence can be cleared, and approvals are blocked until all files are cleared.
 - [x] Manual scan clearance and metadata-only audit write are transactional; rollback-only SQL test passed.
+- [x] Verification review status, event and audit writes are transactional; approval requires sufficient evidence and all files cleared. Rollback-only SQL review/approval/quarantine tests passed.
 - [ ] Automated malware scanning is not connected. Obtain explicit user risk acceptance of the manual process or add an automated scanner before production.
 - [ ] Add end-to-end ownership, upload validation, role denial, retention-worker, and status-transition tests.
 - [ ] Deploy the updated Edge Functions only after CI and security review.
