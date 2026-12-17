@@ -144,13 +144,28 @@ Each portal must have independent navigation, layout and server-enforced permiss
 - [ ] Deploy the updated Edge Functions only after CI and security review.
 - [ ] Complete manual acceptance on a single preview after all Portal 2 modules are finished.
 - [ ] Do not treat this feature as live or production-ready until all remaining gates pass.
+### Moderation — workflow code committed; not live
+- [x] Private report/event schema, owner-scoped User Portal submission and history, and Administrator moderation queue.
+- [x] Reports include only fields and optional excerpts explicitly submitted by the user; no private conversation retrieval.
+- [x] Administrator can triage, add internal notes, resolve/dismiss, or escalate to Founder; no account sanctions or platform enforcement.
+- [x] Recent authentication is required for privileged moderation actions.
+- [x] Removed the unsupported “needs information” moderation action because no user-facing follow-up messaging exists.
+- [ ] Add ownership-isolation, role-denial, guessed-ID, internal-note privacy, and status-transition tests.
+- [ ] Make the five-per-24-hour report limit concurrency-safe.
+- [ ] Define and implement retention/deletion for report descriptions and optional excerpts.
+- [ ] Deploy Edge Functions only after CI and security review; complete manual acceptance on one preview.
+
+### Support Tickets — workflow code committed; not live
+- [x] Private RLS-protected ticket/message schema and owner-scoped user submission, history, and replies.
+- [x] Administrator queue, filtering, ticket detail, public replies, and status updates.
+- [x] Message bodies are excluded from audit metadata; no private chat, memory, or Knowledge Base access.
+- [ ] Complete end-to-end ownership, internal-message privacy, role-denial, and status-transition tests.
+- [ ] Deploy Edge Functions only after CI and security review; complete targeted User Portal Support Center retest.
+
 ### Not yet implemented
-- [ ] Moderation reports and case handling.
-- [ ] Moderation reports and case management.
-- [ ] Support ticket end-to-end acceptance tests, Edge Function deployment, and security review.
 - [ ] Shared Knowledge Base resources and access controls.
-- [ ] Final admin acceptance tests and static security review.
-- [ ] Deno Edge Function type-check and Next.js CI on the final Portal 2 commit.
+- [ ] Final Administrator Portal acceptance and static security review.
+- [ ] Deno checks for all changed Edge Functions, Next.js type-check, lint, and production build on the final Portal 2 commit.
 
 ### Administrator authority
 Administrators may view workspace operational information, invite standard members, revoke their own pending invitations, and inspect read-only usage and entitlement status. They cannot change roles, suspend/reactivate members, alter quotas, manage provider credentials, change model policy, access Founder audit records, use emergency controls, or transfer ownership.
