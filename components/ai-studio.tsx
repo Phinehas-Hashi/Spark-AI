@@ -12,6 +12,10 @@ const tabs=[
  {id:"App Builder",icon:LayoutDashboard,description:"Turn a product idea into an implementation brief."}
 ] as const;
 const starterCode='<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>My project</title>\n  <style>body{font-family:system-ui;padding:2rem;background:#111;color:#eee}button{padding:.7rem 1rem;border:0;border-radius:8px;background:#d6ad63;color:#17130d}</style>\n</head>\n<body>\n  <h1>Hello, Spark AI</h1>\n  <p>Start building your idea here.</p>\n  <button>Explore</button>\n</body>\n</html>';
+function safePreviewHtml(source:string){
+ const csp = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:;\">";
+ return /<head[^>]*>/i.test(source) ? source.replace(/<head([^>]*)>/i, "<head$1>" + csp) : csp + source;
+}
 function parseCsv(text:string):string[][]{
  const rows:string[][]=[];let row:string[]=[],field="",quoted=false;
  for(let i=0;i<text.length;i++){
@@ -89,7 +93,7 @@ export default function AIStudio({chatAvailable,onUsePrompt}:Props){
    <section className="studio-panel"><h2>Code Studio</h2><p>Edit code, preview static HTML in an isolated sandbox, download it or send it to Spark AI for review.</p>
     <div className="studio-row"><div className="studio-field"><label htmlFor="code-language">Language</label><select id="code-language" value={language} onChange={event=>setLanguage(event.target.value)}><option value="html">HTML</option><option value="css">CSS / text</option><option value="javascript">JavaScript / text</option><option value="typescript">TypeScript / text</option><option value="python">Python / text</option></select></div><button className="studio-btn secondary" onClick={()=>setShowPreview(value=>!value)}><Play size={12}/>{showPreview?"Hide preview":"Show preview"}</button><button className="studio-btn secondary" onClick={()=>void copy(code)}><Copy size={12}/>Copy</button><button className="studio-btn secondary" onClick={downloadCode}><Download size={12}/>Download</button></div>
     <textarea className="studio-editor" value={code} maxLength={12000} onChange={event=>setCode(event.target.value)} spellCheck={false} aria-label="Code editor"/>
-    {showPreview&&<><h2 style={{marginTop:16}}>Local preview</h2>{language==="html"?<iframe className="studio-preview" title="Sandboxed HTML preview" sandbox="" srcDoc={code}/>:<pre className="studio-result">{code.slice(0,12000)}</pre>}<p className="studio-preview-note">HTML preview runs in an isolated iframe with scripts disabled. Other languages are shown as text; no server execution is available.</p></>}
+    {showPreview&&<><h2 style={{marginTop:16}}>Local preview</h2>{language==="html"?<iframe className="studio-preview" title="Sandboxed HTML preview" sandbox="" srcDoc={safePreviewHtml(code)}/>:<pre className="studio-result">{code.slice(0,12000)}</pre>}<p className="studio-preview-note">HTML preview runs in an isolated iframe with scripts and external network requests blocked. Other languages are shown as text; no server execution is available.</p></>}
     <div className="studio-row" style={{marginTop:14}}><button className="studio-btn" disabled={!chatAvailable||!code.trim()} onClick={()=>send("Review this code for correctness, accessibility, security and maintainability. Explain important findings and propose focused fixes. Do not claim the code was executed.\n\n"+code.slice(0,9000))}>Review with Spark AI <ArrowUpRight size={12}/></button></div>
    </section>
    <aside className="studio-side"><h2>Code Assistant</h2><p>{chatAvailable?"Send the current code to Spark AI for explanation, review or a refactor plan.":"Chat is paused. You can still edit, preview, copy and download code locally."}</p><div className="studio-result">Supported locally: HTML preview, text editing, copy and download. Code execution is not enabled.</div></aside>
