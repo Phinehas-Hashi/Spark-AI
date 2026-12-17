@@ -70,6 +70,6 @@ npm run build
 
 ## Deployment gate
 
-No preview deployment until the complete User Portal acceptance checklist passes. The development branch has a Vercel deployment lock and preview protection. No merge to `main`, production deployment, provider activation or Academy project changes without explicit approval.
+No preview deployment until the complete User Portal implementation, CI checks and security review pass; then deploy one preview for manual acceptance. The development branch has a Vercel deployment lock and preview protection. No merge to `main`, production deployment, provider activation or Academy project changes without explicit approval.
 
 See [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) and [docs/USER_PORTAL_ACCEPTANCE.md](docs/USER_PORTAL_ACCEPTANCE.md).
