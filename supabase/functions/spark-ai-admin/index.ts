@@ -211,25 +211,18 @@ Deno.serve(async(req:Request)=>{
    const requestId=typeof body.requestId==="string"?body.requestId:"",status=typeof body.status==="string"?body.status:"",reviewerNote=typeof body.reviewerNote==="string"?body.reviewerNote.trim():"";
    if(!/^[0-9a-f-]{36}$/i.test(requestId)||!["in_review","needs_information","approved","rejected"].includes(status))return reply({error:"Choose a valid review action."},400);
    if(status!=="in_review"&&(reviewerNote.length<5||reviewerNote.length>2000))return reply({error:"Add a clear reviewer message (5–2,000 characters)."},400);
-   const {data:request,error:re}=await db.from("verification_requests").select("id,owner_uid,status,verification_type").eq("id",requestId).eq("workspace_key","spark-ai").maybeSingle();if(re)throw re;if(!request)return reply({error:"Verification request not found."},404);
-   const allowed:Record<string,string[]>={submitted:["in_review","needs_information","approved","rejected"],in_review:["needs_information","approved","rejected"]};
-   if(!allowed[request.status]?.includes(status))return reply({error:"This verification request cannot transition from its current status."},409);
-   if(status==="approved"){
-    const {data:evidence,error:ee}=await db.from("verification_evidence").select("evidence_type,scan_status").eq("request_id",requestId).eq("owner_uid",request.owner_uid);if(ee)throw ee;
-    if((evidence??[]).some(x=>x.scan_status!=="cleared"))return reply({error:"Every evidence file must be downloaded, manually scanned with a trusted antivirus tool, and marked cleared before approval."},409);
-    const types=new Set((evidence??[]).map(x=>x.evidence_type));
-    const sufficient=request.verification_type==="identity"?types.has("government_id_front")&&types.has("selfie"):request.verification_type==="professional"?types.has("professional_certificate")||types.has("professional_license"):types.has("institution_registration")||types.has("institution_letter");
-    if(!sufficient)return reply({error:"Required supporting evidence is missing for this verification category."},409);
+   const {data:rows,error}=await db.rpc("review_verification_request_atomic",{p_actor_uid:uid,p_request_id:requestId,p_status:status,p_reviewer_note:reviewerNote});
+   if(error){
+    if(error.message?.includes("verification_request_not_found"))return reply({error:"Verification request not found."},404);
+    if(error.message?.includes("invalid_verification_review"))return reply({error:"Choose a valid review action and reviewer message."},400);
+    if(error.message?.includes("invalid_verification_transition"))return reply({error:"This verification request cannot transition from its current status."},409);
+    if(error.message?.includes("verification_evidence_not_cleared"))return reply({error:"Every evidence file must be manually scanned and marked cleared before approval."},409);
+    if(error.message?.includes("verification_evidence_insufficient"))return reply({error:"Required supporting evidence is missing for this verification category."},409);
+    throw error;
    }
-   const now=new Date().toISOString(),update:Record<string,unknown>={status,reviewer_uid:uid,reviewer_note:status==="in_review"?null:reviewerNote,updated_at:now};
-   if(status==="approved"||status==="rejected")update.retention_expires_at=new Date(Date.now()+90*24*60*60*1000).toISOString();
-   if(status==="approved"||status==="rejected")update.reviewed_at=now;
-   const {data:updated,error}=await db.from("verification_requests").update(update).eq("id",requestId).eq("workspace_key","spark-ai").select("id,status,reviewer_note,updated_at,reviewed_at").single();if(error)throw error;
-   const eventType=status==="in_review"?"review_started":status==="needs_information"?"information_requested":status;
-   const {error:ae}=await db.from("verification_events").insert({workspace_key:"spark-ai",request_id:requestId,actor_uid:uid,actor_role:"admin",event_type:eventType,from_status:request.status,to_status:status,metadata:{reviewer_note_present:status!=="in_review"}});
-   if(ae)throw ae;
-   const {error:logError}=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,target_uid:request.owner_uid,action:"verification_request_reviewed",metadata:{request_id:requestId,status}});
-   if(logError)throw logError;return reply({request:updated});
+   const request=Array.isArray(rows)?rows[0]:rows;
+   if(!request)return reply({error:"Verification review could not be saved."},500);
+   return reply({request});
   }
 
   if(action==="get_workspace"){
