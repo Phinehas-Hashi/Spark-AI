@@ -501,7 +501,7 @@ export default function SparkWorkspace() {
               .hub-refresh{display:flex;align-items:center;gap:8px;padding:10px 13px;border:1px solid #51452f;border-radius:8px;background:#d6ad6312;color:#e2c17e;font-size:10px;white-space:nowrap}
               .hub-policy{padding:15px 17px;border:1px solid #51452f;border-radius:10px;background:#d6ad630b;color:#b9b1a0;font-size:10px;line-height:1.8;margin-bottom:18px}
               .hub-policy strong{color:#e5c27e}.hub-meta{display:flex;justify-content:space-between;gap:10px;color:#858794;font-size:9px;letter-spacing:1px;margin:0 0 12px}
-              .hub-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+              .hub-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
               .hub-filters{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 16px}.hub-filter{padding:8px 11px;border:1px solid #34343d;border-radius:7px;background:#14151b;color:#a7a5ad;font-size:10px}.hub-filter.active{border-color:#705b3b;background:#d6ad6312;color:#e4c47f}.hub-manual-note{font-size:10px;color:#96949d;line-height:1.6;margin:0 0 15px}.hub-card.selected{border-color:#856b42;background:linear-gradient(145deg,#1b1a1e,#15161b)}
               .hub-card{position:relative;overflow:hidden;padding:0;border:1px solid #302f37;border-radius:15px;background:linear-gradient(145deg,#1b1c24,#111218 72%);min-width:0;isolation:isolate;transition:transform .28s ease,border-color .28s ease,box-shadow .28s ease}
               .hub-card:before{content:"";position:absolute;inset:0;z-index:-1;opacity:0;background:radial-gradient(ellipse at 50% 0%,#d6ad6328,transparent 68%);transition:opacity .3s ease}
@@ -542,13 +542,13 @@ export default function SparkWorkspace() {
               .hub-use{padding:9px 12px;border:1px solid #78623b;border-radius:7px;background:#d6ad6318;color:#e7c781;font-size:9px;transition:background .2s ease,border-color .2s ease}
               .hub-use:not(:disabled):hover{background:#d6ad6330;border-color:#d6ad63}
               .hub-use:disabled{opacity:.4;cursor:not-allowed}
-              @media(prefers-reduced-motion:reduce){.hub-card,.hub-card:before,.hub-art:before,.hub-art:after,.hub-art-mark,.hub-use{transition:none}.hub-card:hover,.hub-card:focus-within{transform:none}}
+              @media(max-width:1050px){.hub-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}\n               @media(prefers-reduced-motion:reduce){.hub-card,.hub-card:before,.hub-art:before,.hub-art:after,.hub-art-mark,.hub-use{transition:none}.hub-card:hover,.hub-card:focus-within{transform:none}}
               .hub-error,.hub-empty{padding:16px;border:1px solid #624545;border-radius:9px;background:#241819;color:#e1b4b4;font-size:10px;line-height:1.7;margin-bottom:14px}
               .hub-foot{margin-top:15px;color:#777985;font-size:9px;line-height:1.7}
               @media(max-width:760px){.model-hub-page{padding:30px 18px 22px}.hub-art{height:132px}.hub-grid{grid-template-columns:1fr}.hub-head{align-items:flex-start}.hub-head p{max-width:250px}.hub-refresh{padding:9px}}
             `}</style>
             <div className="hub-head">
-              <div><div className="eyebrow"><span className="eyebrow-line" /> MODEL DIRECTORY & ROUTING</div><h1>Model Hub<span>.</span></h1><p>Review the chat models available to this workspace. Pricing is checked against the live AI Gateway catalogue before any model can be used.</p></div>
+              <div><div className="eyebrow"><span className="eyebrow-line" /> MODEL DIRECTORY</div><h1>Model Hub<span>.</span></h1><p>Review the chat models available to this workspace. Pricing is checked against the live AI Gateway catalogue before any model can be used.</p></div>
               <button className="hub-refresh" onClick={() => setModelHubRefreshKey(v => v + 1)} disabled={modelHubLoading}><Activity size={14}/>{modelHubLoading ? "Checking…" : "Recheck prices"}</button>
             </div>
             <div className="hub-policy"><strong>Zero-listed-price policy.</strong> A model is selectable only when the live catalogue confirms both input and output prices are exactly zero and pricing does not vary by provider. Missing catalogue data, non-zero prices or verification errors block selection. There is no paid fallback. Zero-listed price can change and is not a guarantee of future availability.<br/><strong>Provider data notice.</strong> {modelHubNotice||"Provider retention and training policies vary. Zero-data-retention and no-training protections are not guaranteed. Do not submit sensitive or confidential information."}</div>
