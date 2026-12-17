@@ -8,11 +8,14 @@ import AuthScreen from "@/components/auth-screen";
 import KnowledgeBase from "@/components/knowledge-base";
 import StudioBuilder from "@/components/studio-builder";
 import SettingsCenter, { defaultPersonalization } from "@/components/settings-center";
+import AIStudio from "@/components/ai-studio";
+import {extractChatAttachment,type ChatAttachment} from "@/lib/knowledge/chat-attachment";
+import {DEFAULT_FREE_CHAT_MODEL,isFreeChatModel} from "@/lib/spark-ai/models";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import type { LucideIcon } from "lucide-react";
 import {
-  Activity, ArrowUp, AudioLines, Bot, BrainCircuit, ChevronRight, CircleHelp,
+  Activity, ArrowUp, Bot, BrainCircuit, ChevronRight, CircleHelp,
   Code2, FileText, FolderOpen, Globe2, History, Layers3, Menu, MessageSquare,
   Paperclip, Plus, Send, Settings2, Sparkles, WandSparkles, LogOut, UserRound,
   X, Zap
@@ -38,20 +41,28 @@ const prompts = [
 
 export default function SparkWorkspace() {
   const [active, setActive] = useState("Workspace");
-  const [selectedModel, setSelectedModel] = useState("nvidia/nemotron-3.5-lightning-free");
+  const [selectedModel, setSelectedModel] = useState<string>(DEFAULT_FREE_CHAT_MODEL);
   const [profileDisplayName, setProfileDisplayName] = useState("");
   const [personalization, setPersonalization] = useState(defaultPersonalization);
   const [usageSummary, setUsageSummary] = useState<{today:{requests:number;inputTokens:number;outputTokens:number};last30Days:{requests:number;inputTokens:number;outputTokens:number};month?:{requests:number;inputTokens:number;outputTokens:number};plan?:"free"|"premium";aiEnabled?:boolean;limits?:{dailyRequests:number;monthlyRequests:number;maxInputTokens:number;maxOutputTokens:number};remaining?:{dailyRequests:number;monthlyRequests:number}}|null>(null);
   const [usageLoading, setUsageLoading] = useState(false);
   const [usageError, setUsageError] = useState("");
   const [usageRefreshKey, setUsageRefreshKey] = useState(0);
-  const [modelHub, setModelHub] = useState<Array<{id:string;name:string;provider:string;note:string;priceStatus:"verified-zero"|"blocked";pricingVerifiedAt:string;inputPrice:number|string|null;outputPrice:number|string|null}>>([]);
+  const [modelHub, setModelHub] = useState<Array<{id:string;name:string;provider:string;note:string;capabilities?:string[];contextWindow?:number;maxOutputTokens?:number;dataNotice?:string;priceStatus:"verified-zero"|"blocked";pricingVerifiedAt:string;inputPrice:number|string|null;outputPrice:number|string|null}>>([]);
   const [modelHubLoading, setModelHubLoading] = useState(false);
   const [modelHubError, setModelHubError] = useState("");
   const [modelHubCheckedAt, setModelHubCheckedAt] = useState("");
+  const [modelHubNotice,setModelHubNotice]=useState("");
   const [modelHubRefreshKey, setModelHubRefreshKey] = useState(0);
   const [mobileNav, setMobileNav] = useState(false);
   const [prompt, setPrompt] = useState("");
+  const [chatAvailable,setChatAvailable]=useState(false);
+  const [chatStatusLoading,setChatStatusLoading]=useState(true);
+  const [chatStatusMessage,setChatStatusMessage]=useState("Checking chat availability…");
+  const [attachedFile,setAttachedFile]=useState<ChatAttachment|null>(null);
+  const [attachmentLoading,setAttachmentLoading]=useState(false);
+  const [attachmentError,setAttachmentError]=useState("");
+  const [workspaceError,setWorkspaceError]=useState("");
   const { user, loading: authLoading, configurationError } = useSparkAuth();
   const router = useRouter();
   const [privilegedCheckDone, setPrivilegedCheckDone] = useState(false);
@@ -129,12 +140,12 @@ export default function SparkWorkspace() {
   useEffect(() => {
     if (!user) { setProfileDisplayName(""); setPersonalization(defaultPersonalization); return; }
     let cancelled=false;
-    async function loadAccountPreferences(){try{const token=await user!.getIdToken();const response=await fetch("/api/settings",{headers:{Authorization:"Bearer "+token},cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not load account preferences.");if(!cancelled){setProfileDisplayName(typeof data.profile?.displayName==="string"?data.profile.displayName:"");setPersonalization({...defaultPersonalization,...(data.personalization||{})})}}catch(error){console.error("Spark AI account preferences could not be loaded",error);if(!cancelled)setPersonalization(defaultPersonalization)}}
+    async function loadAccountPreferences(){try{const token=await user!.getIdToken();const response=await fetch("/api/settings",{headers:{Authorization:"Bearer "+token},cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not load account preferences.");if(!cancelled){setProfileDisplayName(typeof data.profile?.displayName==="string"?data.profile.displayName:"");setPersonalization({...defaultPersonalization,...(data.personalization||{})});if(isFreeChatModel(data.settings?.default_model))setSelectedModel(data.settings.default_model)}}catch(error){console.error("Spark AI account preferences could not be loaded",error);if(!cancelled)setPersonalization(defaultPersonalization)}}
     void loadAccountPreferences();return()=>{cancelled=true};
   }, [user]);
 
   useEffect(() => {
-    if (!user || active !== "Usage") return;
+    if (!user) return;
     let cancelled = false;
     async function loadUsage() {
       setUsageLoading(true); setUsageError("");
@@ -150,7 +161,24 @@ export default function SparkWorkspace() {
     }
     void loadUsage();
     return () => { cancelled = true; };
-  }, [user, active, usageRefreshKey]);
+  }, [user, usageRefreshKey]);
+
+  useEffect(()=>{
+    if(!user){setChatAvailable(false);setChatStatusLoading(false);setChatStatusMessage("Sign in to check chat availability.");return;}
+    let cancelled=false;
+    async function loadChatStatus(){
+      setChatStatusLoading(true);
+      try{
+        const token=await user!.getIdToken();
+        const response=await fetch("/api/chat/status",{headers:{Authorization:`Bearer ${token}`},cache:"no-store"});
+        const data=await response.json();
+        if(!response.ok)throw new Error(data.error||"Chat availability could not be verified.");
+        if(!cancelled){setChatAvailable(data.chatEnabled===true);setChatStatusMessage(typeof data.message==="string"?data.message:"Chat availability verified.");}
+      }catch(error){if(!cancelled){setChatAvailable(false);setChatStatusMessage(error instanceof Error?error.message:"Chat availability could not be verified. Chat remains disabled.");}}
+      finally{if(!cancelled)setChatStatusLoading(false);}
+    }
+    void loadChatStatus();return()=>{cancelled=true;};
+  },[user]);
 
   useEffect(() => {
     if (!user || active !== "Model Hub") return;
@@ -162,9 +190,9 @@ export default function SparkWorkspace() {
         const response = await fetch("/api/models", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
         const data = await response.json();
         if (!response.ok) throw new Error(typeof data.error === "string" ? data.error : "Live model pricing could not be verified.");
-        if (!cancelled) { setModelHub(Array.isArray(data.models) ? data.models : []); setModelHubCheckedAt(data.catalogueCheckedAt || ""); }
+        if (!cancelled) { setModelHub(Array.isArray(data.models) ? data.models : []); setModelHubCheckedAt(data.catalogueCheckedAt || ""); setModelHubNotice(typeof data.providerNotice==="string"?data.providerNotice:""); }
       } catch (e) {
-        if (!cancelled) { setModelHub([]); setModelHubError(e instanceof Error ? e.message : "Could not load the model catalogue."); }
+        if (!cancelled) { setModelHub([]); setModelHubNotice(""); setModelHubError(e instanceof Error ? e.message : "Could not load the model catalogue."); }
       } finally { if (!cancelled) setModelHubLoading(false); }
     }
     void loadModelHub();
@@ -177,9 +205,16 @@ export default function SparkWorkspace() {
 
   const submit = () => {
     const text = prompt.trim();
-    if (!text || status !== "ready" || !conversationId) return;
-    void sendMessage({ text });
-    setPrompt("");
+    if ((!text&&!attachedFile) || status !== "ready" || !conversationId || !chatAvailable) return;
+    const messageText=attachedFile?`${text}${text?"\n\n":""}[Attached file: ${attachedFile.name}]\n${attachedFile.text}`:text;
+    if(messageText.length>12000){setAttachmentError("The message and attachment together exceed the 12,000-character limit.");return;}
+    void sendMessage({text:messageText});setPrompt("");setAttachedFile(null);setAttachmentError("");
+  };
+  const handleAttachment=async(file?:File)=>{
+    if(!file)return;setAttachmentLoading(true);setAttachmentError("");
+    try{setAttachedFile(await extractChatAttachment(file));}
+    catch(error){setAttachedFile(null);setAttachmentError(error instanceof Error?error.message:"This attachment could not be read.");}
+    finally{setAttachmentLoading(false);}
   };
 
   const refreshHistory = async () => {
@@ -317,7 +352,11 @@ export default function SparkWorkspace() {
               </label>
               <span className="routing-note"><Zap size={13} /> Zero-listed-price models only</span>
             </div>
-            <p style={{margin:"-12px 0 18px",fontSize:10,lineHeight:1.6,color:"#9294a0"}}>Free providers may retain prompts or use them to improve models. Do not submit passwords, payment credentials or sensitive account details.</p>
+            <p style={{margin:"-12px 0 18px",fontSize:10,lineHeight:1.6,color:"#9294a0"}}>The five catalogue models are currently listed at zero input and output price. Provider retention and training protections vary; do not submit sensitive or confidential information.</p>
+            <div role="status" style={{padding:"10px 12px",margin:"0 0 12px",border:"1px solid #51452f",borderRadius:8,background:"#d6ad630b",color:"#d7bd84",fontSize:10,lineHeight:1.6}}>{chatStatusLoading?"Checking chat availability…":chatStatusMessage}</div>
+            {workspaceError&&<div className="chat-error" role="alert">{workspaceError}</div>}
+            {attachedFile&&<div style={{display:"flex",alignItems:"center",gap:8,padding:"9px 11px",margin:"0 0 10px",border:"1px solid #51452f",borderRadius:8,color:"#e3c47f",fontSize:10}}><Paperclip size={13}/><span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",maxWidth:"45%"}}>{attachedFile.name}</span><small style={{color:"#9a968d",flex:1}}>{attachedFile.text.length.toLocaleString()} characters extracted locally</small><button onClick={()=>setAttachedFile(null)} aria-label="Remove attachment"><X size={13}/></button></div>}
+            {attachmentError&&<div className="chat-error" role="alert">{attachmentError}</div>}
 
             {messages.length > 0 && (
               <div className="conversation-feed" aria-live="polite">
@@ -338,18 +377,16 @@ export default function SparkWorkspace() {
 
             <div className="composer-wrap">
               <div className="composer">
-                <textarea value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }} placeholder="Ask Spark anything. Explore an idea, solve a problem, or build something..." rows={3} aria-label="Message Spark AI" />
+                <textarea value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }} placeholder={chatAvailable?"Ask Spark anything. Explore an idea, solve a problem, or build something…":"Chat is paused while preview readiness safeguards are being completed. You can prepare a draft here."} rows={3} aria-label="Message Spark AI" />
                 <div className="composer-footer">
                   <div className="composer-tools">
-                    <button className="tool-button" disabled title="File uploads are being implemented"><Paperclip size={16} /><span>Attach</span></button>
-                    <button className="tool-button" disabled title="Web search is being implemented"><Globe2 size={16} /><span>Web search</span></button>
-                    <button className="tool-button" disabled title="Voice is being implemented"><AudioLines size={16} /><span>Voice</span></button>
+                    <label className="tool-button" style={{position:"relative",overflow:"hidden",cursor:"pointer"}} aria-label="Attach a PDF, text, Markdown or CSV file"><Paperclip size={16}/><span>{attachmentLoading?"Reading…":"Attach"}</span><input type="file" style={{position:"absolute",inset:0,opacity:0,width:"100%",height:"100%",cursor:"pointer"}} accept=".pdf,.txt,.md,.csv,application/pdf,text/plain,text/markdown,text/csv" disabled={attachmentLoading} onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value="";if(file)void handleAttachment(file);}}/></label>
                   </div>
                   <div className="send-group">
                     <span className="enter-hint">{status === "streaming" ? "Generating…" : "↵ to send"}</span>
                     {status === "streaming"
                       ? <button className="send-button stop-button" onClick={stop} aria-label="Stop response"><X size={17} /></button>
-                      : <button className="send-button" onClick={submit} disabled={!prompt.trim() || status !== "ready" || !conversationId} aria-label="Send message"><Send size={16} /></button>}
+                      : <button className="send-button" onClick={submit} disabled={(!prompt.trim()&&!attachedFile) || status !== "ready" || !conversationId || !chatAvailable} aria-label="Send message"><Send size={16} /></button>}
                   </div>
                 </div>
               </div>
@@ -445,7 +482,7 @@ export default function SparkWorkspace() {
             <p className="hub-foot">Model descriptions are concise directory labels, not independent benchmark claims. Model access is still subject to account quotas and the workspace owner’s activation settings.</p>
           </div>
         ) : active === "AI Studio" ? (
-          <StudioBuilder mode="studio" />
+          <AIStudio chatAvailable={chatAvailable} onUsePrompt={value=>{setPrompt(value);setActive("Workspace");setMobileNav(false);}} />
         ) : active === "AI Agents" ? (
           <StudioBuilder mode="agents" />
         ) : active === "Knowledge Base" ? (
