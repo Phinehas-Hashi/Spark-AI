@@ -54,7 +54,9 @@ export default function SparkWorkspace() {
   const [modelHubError, setModelHubError] = useState("");
   const [modelHubCheckedAt, setModelHubCheckedAt] = useState("");
   const [modelHubNotice,setModelHubNotice]=useState("");
+  const [modelFilter,setModelFilter]=useState("All Models");
   const [modelHubRefreshKey, setModelHubRefreshKey] = useState(0);
+  const filteredModelHub=modelFilter==="All Models"?modelHub:modelHub.filter(model=>{const caps=(model.capabilities||[]).map(value=>value.toLowerCase());if(modelFilter==="Coding")return caps.includes("coding");if(modelFilter==="Reasoning")return caps.includes("reasoning");if(modelFilter==="Vision & Files")return caps.includes("vision")||caps.includes("files");if(modelFilter==="Tool Use")return caps.includes("tools")||caps.includes("tool-use");return true;});
   const [mobileNav, setMobileNav] = useState(false);
   const [prompt, setPrompt] = useState("");
   const [chatAvailable,setChatAvailable]=useState(false);
@@ -458,6 +460,7 @@ export default function SparkWorkspace() {
               .hub-policy{padding:15px 17px;border:1px solid #51452f;border-radius:10px;background:#d6ad630b;color:#b9b1a0;font-size:10px;line-height:1.8;margin-bottom:18px}
               .hub-policy strong{color:#e5c27e}.hub-meta{display:flex;justify-content:space-between;gap:10px;color:#858794;font-size:9px;letter-spacing:1px;margin:0 0 12px}
               .hub-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+              .hub-filters{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 16px}.hub-filter{padding:8px 11px;border:1px solid #34343d;border-radius:7px;background:#14151b;color:#a7a5ad;font-size:10px}.hub-filter.active{border-color:#705b3b;background:#d6ad6312;color:#e4c47f}.hub-manual-note{font-size:10px;color:#96949d;line-height:1.6;margin:0 0 15px}.hub-card.selected{border-color:#856b42;background:linear-gradient(145deg,#1b1a1e,#15161b)}
               .hub-card{position:relative;overflow:hidden;padding:0;border:1px solid #302f37;border-radius:15px;background:linear-gradient(145deg,#1b1c24,#111218 72%);min-width:0;isolation:isolate;transition:transform .28s ease,border-color .28s ease,box-shadow .28s ease}
               .hub-card:before{content:"";position:absolute;inset:0;z-index:-1;opacity:0;background:radial-gradient(ellipse at 50% 0%,#d6ad6328,transparent 68%);transition:opacity .3s ease}
               .hub-card:hover,.hub-card:focus-within{transform:translateY(-5px);border-color:#927445;box-shadow:0 16px 38px #0008,0 0 24px #d6ad6312}
@@ -509,11 +512,11 @@ export default function SparkWorkspace() {
             <div className="hub-policy"><strong>Zero-listed-price policy.</strong> A model is selectable only when the live catalogue confirms both input and output prices are exactly zero and pricing does not vary by provider. Missing catalogue data, non-zero prices or verification errors block selection. There is no paid fallback. Zero-listed price can change and is not a guarantee of future availability.<br/><strong>Provider data notice.</strong> {modelHubNotice||"Provider retention and training policies vary. Zero-data-retention and no-training protections are not guaranteed. Do not submit sensitive or confidential information."}</div>
             {modelHubError && <div className="hub-error" role="alert">{modelHubError}</div>}
             <div className="hub-meta"><span>{modelHubLoading ? "VERIFYING LIVE CATALOGUE…" : `${modelHub.length} MODELS IN THE CHAT DIRECTORY`}</span><span>{modelHubCheckedAt ? `CHECKED ${new Date(modelHubCheckedAt).toLocaleTimeString()}` : "LIVE CHECK REQUIRED"}</span></div>
-            {modelHub.length > 0 ? <div className="hub-grid">{modelHub.map(model => {
+            {modelHub.length > 0 ? <><div className="hub-filters">{["All Models","Coding","Reasoning","Vision & Files","Tool Use"].map(filter=><button key={filter} className={"hub-filter"+(modelFilter===filter?" active":"")} onClick={()=>setModelFilter(filter)}>{filter}</button>)}</div><p className="hub-manual-note">Model selection is manual in this release. Automatic routing and paid-model fallback are disabled.</p><div className="hub-grid">{filteredModelHub.map(model => {
               const verified = model.priceStatus === "verified-zero";
               const art = model.id.split("/")[0];
               const mark = art === "nvidia" ? "N" : art === "recursive" ? "R" : art === "reflection" ? "B" : art === "stealth" ? "G" : "S";
-              return <article className="hub-card" key={model.id}>
+              return <article className={"hub-card"+(model.id===selectedModel?" selected":"")} key={model.id}>
                 <div className={`hub-art hub-art-${art}`} aria-hidden="true"><span className="hub-art-mark">{mark}</span><span className="hub-art-caption">{model.provider} · MODEL VISUAL</span></div>
                 <div className="hub-card-content">
                   <div className="hub-card-top"><div><h2>{model.name}</h2><span className="hub-provider">{model.provider}</span></div><span className={`hub-status ${verified ? "ok" : "blocked"}`}>{verified ? "ZERO PRICE VERIFIED" : "BLOCKED"}</span></div>
@@ -525,7 +528,7 @@ export default function SparkWorkspace() {
                   <div className="hub-card-bottom"><span className="hub-price">{verified ? "Input: $0 · Output: $0" : "Price unavailable or not zero"}<br/>Context: {model.contextWindow?new Intl.NumberFormat().format(model.contextWindow):"—"} · Max output: {model.maxOutputTokens?new Intl.NumberFormat().format(model.maxOutputTokens):"—"}</span><button className="hub-use" disabled={!verified} onClick={() => {setSelectedModel(model.id);setActive("Workspace");setMobileNav(false);}}>Use in Workspace</button></div>
                 </div>
               </article>;
-            })}</div> : !modelHubLoading && !modelHubError ? <div className="hub-empty">No models are selectable until live pricing verification succeeds. Refresh to retry.</div> : null}
+            })}</div></> : !modelHubLoading && !modelHubError ? <div className="hub-empty">No models are selectable until live pricing verification succeeds. Refresh to retry.</div> : null}
             <p className="hub-foot">Model descriptions are concise directory labels, not independent benchmark claims. Provider health is checked when a request is attempted; uptime is not guaranteed. Provider maximum output is not the Spark AI per-request cap: Standard is capped at 768 output tokens, while Premium, Administrator and Founder are capped at 1,500. Model access remains subject to account quotas and workspace activation settings.</p>
           </div>
         ) : active === "AI Studio" ? (
