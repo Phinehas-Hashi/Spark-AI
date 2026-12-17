@@ -16,9 +16,9 @@
 ## Product architecture
 
 Three independent portals share a secure backend:
-1. User Portal — public product experience. **Current priority.**
-2. Administrator Portal — private operational management. Deferred until Portal 1 is accepted.
-3. Founder Portal — private executive governance. Deferred until Portal 2 is accepted.
+1. User Portal — public product experience. **Accepted by the user on 17 December 2026.**
+2. Administrator Portal — private operational management. **Current implementation priority.**
+3. Founder Portal — private executive governance. Not started; remains deferred until Portal 2 is accepted.
 
 Each portal must have independent navigation, layout and server-enforced permissions. No portal may trust browser-supplied roles.
 
@@ -113,22 +113,34 @@ Each portal must have independent navigation, layout and server-enforced permiss
 
 ## Portal 2 — Administrator Portal
 
-**Status: deferred. Do not begin until Portal 1 is accepted.**
+**Status: IN PROGRESS.** Core implementation is committed on `design/spark-ai-workspace`; no preview deployment has been created for this portal.
 
-Planned sections:
-- Admin Overview
-- User Management
-- Account Verification
-- Subscription Support
-- Usage Monitoring
-- AI Service Status
-- Moderation
-- Support Centre
-- Knowledge Management (permitted shared resources only)
-- Audit Activity
-- Admin Settings
+### Implemented
+- [x] Dedicated responsive Administrator Portal.
+- [x] Overview with active-member, pending-invitation, usage, and suspended-member signals.
+- [x] Searchable workspace member directory.
+- [x] In-app invitations restricted to the standard `member` role.
+- [x] Administrator can revoke only their own pending invitations.
+- [x] Aggregate and per-member request/token usage monitoring; no prompt or conversation contents.
+- [x] Read-only Service Status panel.
+- [x] Service Status AI gate now reflects environment enablement, workspace override, and emergency lockdown.
+- [x] Read-only subscription entitlement support for active standard members; no payment or plan mutation.
+- [x] Explicit permission-boundary page.
+- [x] Server-side active-role checks and recent authentication for privileged operations.
+- [x] Acceptance plan and security checklist: `docs/ADMIN_PORTAL_ACCEPTANCE.md`.
 
-Administrator quotas: 100 requests daily and 2,000 monthly. Administrators cannot change their own permissions, quotas, provider credentials, Founder controls, global safety limits or model policy.
+### Not yet implemented
+- [ ] Account verification requests and review workflow.
+- [ ] Moderation reports and case management.
+- [ ] Support tickets, replies, and user-facing submission/status flow.
+- [ ] Shared Knowledge Base resources and access controls.
+- [ ] Final admin acceptance tests and static security review.
+- [ ] Deno Edge Function type-check and Next.js CI on the final Portal 2 commit.
+
+### Administrator authority
+Administrators may view workspace operational information, invite standard members, revoke their own pending invitations, and inspect read-only usage and entitlement status. They cannot change roles, suspend/reactivate members, alter quotas, manage provider credentials, change model policy, access Founder audit records, use emergency controls, or transfer ownership.
+
+Administrator quotas remain 100 daily and 2,000 monthly. The chat gate remains disabled until separately approved.
 
 ## Portal 3 — Founder Portal
 
@@ -166,12 +178,11 @@ The catalogue must be checked against live provider availability and zero input/
 
 ## Current release gate
 
-- Portal 1 User Portal accepted by the user after all manual tests passed.
-- Development branch remains open for review; no merge to `main` has occurred.
-- Chat remains disabled.
-- Paid models and paid fallbacks remain disabled.
-- External execution remains disabled.
-- No production deployment or provider activation.
-- No further preview deployment required for Portal 1.
-- Portal 2 and Portal 3 remain deferred until separately authorized.
-- No Academy database or deployment changes.
+- Portal 1 User Portal is accepted by the user; its manual tests passed on the single preview deployment.
+- Portal 2 Administrator Portal is in progress; its latest implementation is not yet accepted or preview-tested.
+- Portal 3 Founder Portal has not started.
+- PR #1 remains open and draft; do not merge without explicit approval.
+- Do not create a Portal 2 preview deployment until implementation, CI, static review, and acceptance preparation are complete.
+- Chat remains disabled. Paid models, paid fallbacks, external execution, and provider activation remain blocked.
+- No production deployment.
+- Use only the Spark AI preview Supabase project. Do not modify the Spark Stack Academy database.
