@@ -1,6 +1,6 @@
 "use client";
 import {useMemo,useState} from "react";
-import {ArrowUpRight,Braces,Check,Code2,Copy,Download,FileText,Image,LayoutDashboard,Play,Table2,Upload,Workflow} from "lucide-react";
+import {ArrowUpRight,Code2,Copy,Download,FileText,Image,LayoutDashboard,Play,Table2,Upload,Workflow} from "lucide-react";
 import StudioBuilder from "@/components/studio-builder";
 import {extractChatAttachment,type ChatAttachment} from "@/lib/knowledge/chat-attachment";
 type Props={chatAvailable:boolean;onUsePrompt:(prompt:string)=>void};
@@ -26,7 +26,6 @@ function parseCsv(text:string):string[][]{
  row.push(field);if(row.some(value=>value.trim()))rows.push(row);
  return rows.filter(value=>value.some(cell=>cell.trim()));
 }
-function escapeHtml(value:string){return value.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;")}
 export default function AIStudio({chatAvailable,onUsePrompt}:Props){
  const [activeTab,setActiveTab]=useState<string>("Code Studio");
  const [code,setCode]=useState(starterCode);
@@ -34,7 +33,7 @@ export default function AIStudio({chatAvailable,onUsePrompt}:Props){
  const [showPreview,setShowPreview]=useState(true);
  const [notice,setNotice]=useState("");
  const [error,setError]=useState("");
- const [document,setDocument]=useState<ChatAttachment|null>(null);
+ const [docAttachment,setDocAttachment]=useState<ChatAttachment|null>(null);
  const [documentLoading,setDocumentLoading]=useState(false);
  const [csvName,setCsvName]=useState("");
  const [csvRows,setCsvRows]=useState<string[][]>([]);
@@ -45,7 +44,6 @@ export default function AIStudio({chatAvailable,onUsePrompt}:Props){
  const [appPlatform,setAppPlatform]=useState("Web application");
  const [appDescription,setAppDescription]=useState("");
  const [appFeatures,setAppFeatures]=useState("");
- const activeDescription=tabs.find(tab=>tab.id===activeTab)?.description||"";
  const csvHeaders=csvRows[0]||[];
  const csvData=csvRows.slice(1);
  const csvStats=useMemo(()=>csvHeaders.map((header,index)=>({header:header||"Column "+(index+1),missing:csvData.filter(row=>!(row[index]||"").trim()).length})),[csvHeaders,csvData]);
@@ -54,8 +52,8 @@ export default function AIStudio({chatAvailable,onUsePrompt}:Props){
  const downloadCode=()=>{const blob=new Blob([code],{type:language==="html"?"text/html":"text/plain"}),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=language==="html"?"spark-ai-project.html":"spark-ai-project.txt";link.click();URL.revokeObjectURL(url);setNotice("Code download prepared.")};
  const loadDocument=async(file?:File)=>{
   if(!file)return;setDocumentLoading(true);setError("");setNotice("");
-  try{setDocument(await extractChatAttachment(file));setNotice("Document text extracted locally. Choose an analysis task below.")}
-  catch(e){setDocument(null);setError(e instanceof Error?e.message:"Could not read this document.")}
+  try{setDocAttachment(await extractChatAttachment(file));setNotice("Document text extracted locally. Choose an analysis task below.")}
+  catch(e){setDocAttachment(null);setError(e instanceof Error?e.message:"Could not read this document.")}
   finally{setDocumentLoading(false)}
  };
  const loadCsv=async(file?:File)=>{
@@ -63,7 +61,7 @@ export default function AIStudio({chatAvailable,onUsePrompt}:Props){
   try{if(file.size>5*1024*1024)throw new Error("CSV files must be 5 MB or smaller.");const rows=parseCsv(await file.text());if(rows.length<2)throw new Error("Add a CSV with a header row and at least one data row.");setCsvRows(rows);setCsvName(file.name);setNotice("CSV loaded and inspected locally.")}
   catch(e){setCsvError(e instanceof Error?e.message:"Could not read this CSV.")}
  };
- const documentPrompt=(task:string)=>{if(!document)return;send(task+"\n\nDocument: "+document.name+"\n\n"+document.text)};
+ const documentPrompt=(task:string)=>{if(!docAttachment)return;send(task+"\n\nDocument: "+docAttachment.name+"\n\n"+docAttachment.text)};
  const csvPrompt=()=>{if(!csvRows.length)return;const sample=[csvHeaders,...csvData.slice(0,30)].map(row=>row.map(value=>'"'+value.replace(/"/g,'""')+'"').join(",")).join("\n");send("Analyse this CSV dataset. Explain its structure, data quality, useful patterns, possible visualisations and limitations. Do not invent values.\nFile: "+csvName+"\nRows: "+csvData.length+"\nColumns: "+csvHeaders.join(", ")+"\nMissing values by column: "+csvStats.map(item=>item.header+": "+item.missing).join("; ")+"\nSample (header plus first 30 rows):\n"+sample)};
  const appBrief=()=>{const brief="Create an implementation plan for this application.\nName: "+(appName||"Untitled project")+"\nPlatform: "+appPlatform+"\nDescription: "+appDescription+"\nRequired features: "+appFeatures+"\nProvide architecture, user flows, data model, security, milestones, acceptance tests and a staged build plan. Do not claim deployment or execution.";send(brief)};
  return <main className="ai-studio-page">
@@ -91,16 +89,16 @@ export default function AIStudio({chatAvailable,onUsePrompt}:Props){
    <section className="studio-panel"><h2>Code Studio</h2><p>Edit code, preview static HTML in an isolated sandbox, download it or send it to Spark AI for review.</p>
     <div className="studio-row"><div className="studio-field"><label htmlFor="code-language">Language</label><select id="code-language" value={language} onChange={event=>setLanguage(event.target.value)}><option value="html">HTML</option><option value="css">CSS / text</option><option value="javascript">JavaScript / text</option><option value="typescript">TypeScript / text</option><option value="python">Python / text</option></select></div><button className="studio-btn secondary" onClick={()=>setShowPreview(value=>!value)}><Play size={12}/>{showPreview?"Hide preview":"Show preview"}</button><button className="studio-btn secondary" onClick={()=>void copy(code)}><Copy size={12}/>Copy</button><button className="studio-btn secondary" onClick={downloadCode}><Download size={12}/>Download</button></div>
     <textarea className="studio-editor" value={code} onChange={event=>setCode(event.target.value)} spellCheck={false} aria-label="Code editor"/>
-    {showPreview&&<><h2 style={{marginTop:16}}>Local preview</h2>{language==="html"?<iframe className="studio-preview" title="Sandboxed HTML preview" sandbox="" srcDoc={code}/>:<pre className="studio-result">{escapeHtml(code.slice(0,12000))}</pre>}<p className="studio-preview-note">HTML preview runs in an isolated iframe with scripts disabled. Other languages are shown as text; no server execution is available.</p></>}
+    {showPreview&&<><h2 style={{marginTop:16}}>Local preview</h2>{language==="html"?<iframe className="studio-preview" title="Sandboxed HTML preview" sandbox="" srcDoc={code}/>:<pre className="studio-result">{code.slice(0,12000)}</pre>}<p className="studio-preview-note">HTML preview runs in an isolated iframe with scripts disabled. Other languages are shown as text; no server execution is available.</p></>}
     <div className="studio-row" style={{marginTop:14}}><button className="studio-btn" disabled={!chatAvailable||!code.trim()} onClick={()=>send("Review this code for correctness, accessibility, security and maintainability. Explain important findings and propose focused fixes. Do not claim the code was executed.\n\n"+code.slice(0,9000))}>Review with Spark AI <ArrowUpRight size={12}/></button></div>
    </section>
    <aside className="studio-side"><h2>Code Assistant</h2><p>{chatAvailable?"Send the current code to Spark AI for explanation, review or a refactor plan.":"Chat is paused. You can still edit, preview, copy and download code locally."}</p><div className="studio-result">Supported locally: HTML preview, text editing, copy and download. Code execution is not enabled.</div></aside>
   </div>}
   {activeTab==="Document Lab"&&<div className="studio-layout">
    <section className="studio-panel"><h2>Document Lab</h2><p>Extract selectable text locally from PDF, TXT, Markdown or CSV. The extracted content is only sent when you choose an analysis action.</p>
-    <label className="studio-file"><Upload size={14}/>{documentLoading?"Reading document…":document?"Replace document":"Choose document"}<input type="file" accept=".pdf,.txt,.md,.csv,application/pdf,text/plain,text/markdown,text/csv" disabled={documentLoading} onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value="";if(file)void loadDocument(file)}}/></label>
+    <label className="studio-file"><Upload size={14}/>{documentLoading?"Reading document…" :docAttachment?"Replace document":"Choose document"}<input type="file" accept=".pdf,.txt,.md,.csv,application/pdf,text/plain,text/markdown,text/csv" disabled={documentLoading} onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value="";if(file)void loadDocument(file)}}/></label>
     {document&&<div className="studio-result"><strong>{document.name}</strong><br/>{document.text.length.toLocaleString()} characters extracted locally · {Math.ceil(document.text.length/4).toLocaleString()} estimated tokens<br/><pre style={{whiteSpace:"pre-wrap",maxHeight:180,overflow:"auto",marginTop:8}}>{document.text.slice(0,1800)}</pre></div>}
-    <div className="studio-row" style={{marginTop:14}}><button className="studio-btn" disabled={!chatAvailable||!document} onClick={()=>documentPrompt("Summarise this document. Identify its purpose, key points, conclusions and any important caveats.")}>Summarise</button><button className="studio-btn secondary" disabled={!chatAvailable||!document} onClick={()=>documentPrompt("Extract key facts, dates, names, figures and decisions from this document. Organise them in a clear table where useful.")}>Extract key facts</button><button className="studio-btn secondary" disabled={!chatAvailable||!document} onClick={()=>documentPrompt("Turn this document into a practical action list. Identify tasks, owners if stated, deadlines if stated, dependencies and unresolved questions.")}>Create action list</button></div>
+    <div className="studio-row" style={{marginTop:14}}><button className="studio-btn" disabled={!chatAvailable||!docAttachment} onClick={()=>documentPrompt("Summarise this document. Identify its purpose, key points, conclusions and any important caveats.")}>Summarise</button><button className="studio-btn secondary" disabled={!chatAvailable||!document} onClick={()=>documentPrompt("Extract key facts, dates, names, figures and decisions from this document. Organise them in a clear table where useful.")}>Extract key facts</button><button className="studio-btn secondary" disabled={!chatAvailable||!document} onClick={()=>documentPrompt("Turn this document into a practical action list. Identify tasks, owners if stated, deadlines if stated, dependencies and unresolved questions.")}>Create action list</button></div>
    </section>
    <aside className="studio-side"><h2>Document safeguards</h2><p>Files are read locally and are not uploaded to a storage bucket by this tool. Only the extracted text is included when you send an analysis prompt.</p><div className="studio-result">Maximum 5 MB · PDF up to 20 pages · 9,000 extracted characters per attachment. Scanned PDFs should be added to Knowledge Base for OCR.</div></aside>
   </div>}
