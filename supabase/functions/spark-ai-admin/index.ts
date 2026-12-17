@@ -56,17 +56,18 @@ Deno.serve(async(req:Request)=>{
     platformOverview={workspaceName:settingsResult.data?.workspace_name??"Spark AI Workspace",defaultModel:settingsResult.data?.default_model??null,updatedAt:settingsResult.data?.updated_at??null,today:sum(usage.filter(x=>x.usage_date===today)),month:sum(usage.filter(x=>x.usage_date>=monthStart)),last30Days:sum(usage),aiEnabledAccounts:entitlements.filter(x=>x.ai_enabled===true&&activeUids.has(x.owner_uid)).length,freeAccounts:entitlements.filter(x=>x.plan==="free"&&activeUids.has(x.owner_uid)).length,premiumAccounts:entitlements.filter(x=>x.plan==="premium"&&activeUids.has(x.owner_uid)).length,memberUsage};
    }
    if(active&&!founder){
-    const [pending,ownInvites,usageRows]=await Promise.all([
+    const [pending,ownInvites,usageRows,controlResult]=await Promise.all([
      db.from("ownership_transfer_requests").select("id,proposed_owner_email,reason,status,expires_at,created_at").eq("workspace_key","spark-ai").eq("proposed_owner_uid",uid).eq("status","pending").gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false}).limit(5),
      db.from("workspace_invitations").select("id,email,role,status,expires_at,created_at").eq("workspace_key","spark-ai").eq("invited_by_uid",uid).eq("status","pending").order("created_at",{ascending:false}).limit(50),
-     db.from("usage_daily").select("owner_uid,usage_date,request_count,input_tokens,output_tokens").gte("usage_date",new Date(Date.now()-29*86400000).toISOString().slice(0,10)).order("usage_date",{ascending:false}).limit(5000)
+     db.from("usage_daily").select("owner_uid,usage_date,request_count,input_tokens,output_tokens").gte("usage_date",new Date(Date.now()-29*86400000).toISOString().slice(0,10)).order("usage_date",{ascending:false}).limit(5000),
+     db.from("workspace_platform_controls").select("emergency_lockdown,chat_enabled_override").eq("workspace_key","spark-ai").maybeSingle()
     ]);
-    if(pending.error)throw pending.error;if(ownInvites.error)throw ownInvites.error;if(usageRows.error)throw usageRows.error;
+    if(pending.error)throw pending.error;if(ownInvites.error)throw ownInvites.error;if(usageRows.error)throw usageRows.error;if(controlResult.error)throw controlResult.error;
     ownershipRequests=pending.data??[];invitations=ownInvites.data??[];
     const activeUids=new Set((members??[]).filter(x=>x.status==="active").map(x=>x.member_uid));
     const usage=(usageRows.data??[]).filter(x=>activeUids.has(x.owner_uid));
     const sum=(rows:typeof usage)=>rows.reduce((a,x)=>({requests:a.requests+Number(x.request_count||0),inputTokens:a.inputTokens+Number(x.input_tokens||0),outputTokens:a.outputTokens+Number(x.output_tokens||0)}),{requests:0,inputTokens:0,outputTokens:0});
-    adminOverview={last30Days:sum(usage),memberUsage:(members??[]).map(x=>({memberUid:x.member_uid,email:x.email,role:x.role,status:x.status,...sum(usage.filter(u=>u.owner_uid===x.member_uid))}))};
+    const chatGate=controlResult.data?.chat_enabled_override??(Deno.env.get("SPARK_AI_CHAT_ENABLED")==="true");\n    const aiExecution=chatGate&&controlResult.data?.emergency_lockdown!==true?"enabled":"disabled";\n    adminOverview={last30Days:sum(usage),memberUsage:(members??[]).map(x=>({memberUid:x.member_uid,email:x.email,role:x.role,status:x.status,...sum(usage.filter(u=>u.owner_uid===x.member_uid))})),serviceStatus:{identity:"operational",database:"operational",aiExecution,emailDelivery:"not_configured",providerCallsWhileDisabled:false}};
    }
    return reply({member:{email:m.email,role:m.role,status:m.status},members:members??[],invitations,platformOverview,platformControls,ownershipRequests,providerConnections,adminOverview,permissions:{invite:founder,manageMembers:founder,viewAudit:founder}});
   }
