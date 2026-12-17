@@ -41,13 +41,14 @@ This matrix is the release gate for the Administrator Portal and its associated 
 | SK-10 | Admin or Founder uses member Shared Library API | 403; must use their separate portal | Pending E2E |
 | SK-11 | Inspect Shared Library data access | No reads of personal Knowledge Base documents, chunks, embeddings or storage | Static review complete; E2E pending |
 | SK-12 | Direct anon/authenticated database access | Denied; RLS on; service role only | Database privilege check passed |
+| SK-13 | Draft → publish → unpublish lifecycle | Draft hidden, published visible by status, unpublish hides again | Rollback-only SQL lifecycle test passed; API E2E pending |
 
 ## Moderation
 
 | ID | Test | Expected result | Evidence |
 |---|---|---|---|
-| MOD-01 | Active member submits valid report | Report and submission event created atomically | SQL rollback test passed; API E2E pending |
-| MOD-02 | Submit six reports inside 24 hours | First five succeed; sixth receives 429 | SQL rollback test passed; concurrent HTTP E2E pending |
+| MOD-01 | Active member submits valid report | Report and submission event created atomically | Rollback-only SQL test passed: five reports and five events created; no test rows retained. API E2E pending |
+| MOD-02 | Submit six reports inside 24 hours | First five succeed; sixth receives 429 | Rollback-only SQL test passed: sixth call raised the rate-limit exception; concurrent HTTP E2E pending |
 | MOD-03 | Submit concurrently from one UID | Transaction-scoped advisory lock prevents exceeding five | Function/schema reviewed; concurrent HTTP E2E pending |
 | MOD-04 | Member lists or guesses another report UUID | Only own reports returned; guessed UUID 404 | Pending E2E |
 | MOD-05 | Admin opens report | Only user-submitted fields and optional excerpt are visible | Static review complete; E2E pending |
