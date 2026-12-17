@@ -69,11 +69,12 @@ This matrix is the release gate for the Administrator Portal and its associated 
 | VER-02 | Member requests signed upload for another UID/request | Denied | Static review complete; E2E pending |
 | VER-03 | Upload forged MIME, extension, or content signature | Rejected and object removed | Code implemented; E2E pending |
 | VER-04 | Upload over 15 MB or more than eight files | Rejected | Code implemented; E2E pending |
-| VER-05 | Admin opens evidence | Short-lived signed download only | Code implemented; E2E pending |
+| VER-05 | Admin opens evidence | Short-lived signed attachment download only; rejected files cannot be downloaded | Code implemented; E2E pending |
 | VER-06 | Unauthorized admin/member opens evidence | Denied | Static review complete; E2E pending |
 | VER-07 | Admin review without recent auth | 401 | Code implemented; E2E pending |
 | VER-08 | Retention after final decision | Evidence objects and metadata deleted after 90 days | Worker code implemented; scheduled execution test pending |
-| VER-09 | Malware scanning | Not implemented. Files remain private and download-only; magic-signature validation is not malware scanning. Production use remains blocked pending a scanning control or explicit risk acceptance and quarantine policy. | Open release blocker |
+| VER-10 | Manual scan attestation | Evidence defaults to quarantined; recent-auth Administrator must download, scan with trusted antivirus and explicitly attest before clearing; approval is blocked until every file is cleared | Rollback-only SQL test passed for clearance and audit; UI/API E2E pending |
+| VER-09 | Automated malware scanning | No automated scanner is connected. Manual quarantine/attestation is implemented, but it is not equivalent to automated scanning. Production remains blocked pending automated scanning or explicit user risk acceptance of the manual process. | Open release blocker |
 
 ## Support Tickets
 
