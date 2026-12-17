@@ -10,7 +10,7 @@ Spark AI is being built as three separate portals over shared identity, data and
 2. **Administrator Portal** — private operational management; deferred until User Portal acceptance.
 3. **Founder Portal** — private executive governance; deferred until User Portal acceptance.
 
-The current development priority is Portal 1 only. The User Portal is the root experience at `/`; privileged accounts are redirected to the separate `/private-access` gate and cannot enter the User Portal. Administrator and Founder portal pages remain deferred until Portal 1 is accepted. Administrator and Founder controls must not appear in the User Portal.
+The current development priority is Portal 1 only. The User Portal is the root experience at `/`; privileged accounts are redirected to the separate `/private-access` gate and cannot enter the User Portal. Administrator and Founder portal pages remain deferred; Portal 1 has now been accepted by the user. Administrator and Founder controls must not appear in the User Portal.
 
 ## User Portal
 
@@ -70,6 +70,6 @@ npm run build
 
 ## Deployment gate
 
-No preview deployment until the complete User Portal implementation, CI checks and security review pass; then deploy one preview for manual acceptance. The development branch has a Vercel deployment lock and preview protection. No merge to `main`, production deployment, provider activation or Academy project changes without explicit approval.
+The single Portal 1 preview was deployed after implementation, CI checks and security review; the user confirmed all manual acceptance tests passed on 17 December 2026. The development branch remains open. No merge to `main`, production deployment, provider activation or Academy project changes without explicit approval. No merge to `main`, production deployment, provider activation or Academy project changes without explicit approval.
 
 See [docs/IMPLEMENTATION_ROADMAP.md](docs/IMPLEMENTATION_ROADMAP.md) and [docs/USER_PORTAL_ACCEPTANCE.md](docs/USER_PORTAL_ACCEPTANCE.md).
