@@ -113,6 +113,15 @@ The User Portal must match the previously approved charcoal, gold and violet wor
 - Closed tickets reject further user replies.
 - Support requests must not expose prompts, conversations, personal memory, Knowledge Base documents or payment credentials.
 
+## Shared Library (added after original Portal 1 acceptance)
+- Published team resources appear in a separate Shared Library navigation destination; personal Knowledge Base remains private and unchanged.
+- Active Standard and Premium members can browse, filter by category, search titles/summaries/tags, and open published resources.
+- Resource detail is read-only; no member edit, publish or archive controls exist.
+- Draft, archived, unpublished and unknown resource IDs are not accessible through the member API.
+- Inactive members and privileged admin/founder accounts are denied by the member endpoint.
+- Shared Library does not read or expose personal Knowledge Base documents, chunks, embeddings or storage.
+- [ ] Targeted manual retest on the Portal 2 preview after all release gates pass.
+
 ## Acceptance tests
 
 - [ ] Standard user can sign up, sign in, refresh and sign out.
@@ -167,12 +176,12 @@ The User Portal must match the previously approved charcoal, gold and violet wor
 ## Acceptance result
 
 - User confirmed all original Portal 1 manual acceptance tests passed on the deployed preview on 17 December 2026.
-- The Support Center was added after that acceptance and requires the targeted tests listed above; it is not yet included in the original acceptance result.
+- Support Center, Report a concern, and Shared Library were added after that acceptance and require the targeted tests listed in their sections; they are not included in the original acceptance result.
 - The preview deployment was verified READY for the accepted branch commit.
 - GitHub CI passed typecheck, lint and production build before acceptance.
 - Spark AI preview-only migrations and required preview Edge Functions were applied and verified.
 - Chat remains disabled; paid models, paid fallbacks and external execution remain blocked.
-- The original Portal 1 scope is accepted. The subsequent Support Center enhancement requires targeted retesting. Portal 2 Administrator Portal is in progress; Portal 3 Founder Portal has not started. Keep the branch open. No merge to `main`, production promotion or provider activation is implied.
+- The original Portal 1 scope is accepted. Support Center, Report a concern and Shared Library require targeted regression testing. Portal 2 Administrator Portal is in progress; Portal 3 Founder Portal has not started. Keep the branch open. No merge to `main`, production promotion or provider activation is implied.
 - Spark Stack Academy project and database remain untouched.
 
 ## Moderation reporting — new workflow; targeted retest required
