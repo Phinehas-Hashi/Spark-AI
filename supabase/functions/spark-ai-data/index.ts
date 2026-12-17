@@ -25,7 +25,7 @@ Deno.serve(async(request:Request)=>{
  if(secret.startsWith("sb_secret_"))clientOptions.global={headers:{Authorization:""}};
  const db=createClient(url,secret,clientOptions as Parameters<typeof createClient>[2]);
  const action=typeof body.action==="string"?body.action:"";
- const userPortalActions=new Set(["list_support_tickets","get_support_ticket","create_support_ticket","reply_support_ticket","get_settings","save_settings","save_preferences","list_conversations","create_conversation","get_conversation","archive_conversation","delete_conversation","restore_conversation","rename_conversation","list_saved_items","save_saved_item","update_saved_item","delete_saved_item","get_user_memory","set_user_memory_enabled","save_user_memory","delete_user_memory","clear_user_memory","get_model_policy","get_chat_status","prepare_chat","complete_chat","release_chat","save_assistant","list_workflows","save_workflow","list_workflow_versions","list_agents","save_agent"]);
+ const userPortalActions=new Set(["list_support_tickets","get_support_ticket","create_support_ticket","reply_support_ticket","list_verification_requests","get_verification_request","create_verification_request","create_verification_upload","confirm_verification_upload","withdraw_verification_request","resubmit_verification_request","get_settings","save_settings","save_preferences","list_conversations","create_conversation","get_conversation","archive_conversation","delete_conversation","restore_conversation","rename_conversation","list_saved_items","save_saved_item","update_saved_item","delete_saved_item","get_user_memory","set_user_memory_enabled","save_user_memory","delete_user_memory","clear_user_memory","get_model_policy","get_chat_status","prepare_chat","complete_chat","release_chat","save_assistant","list_workflows","save_workflow","list_workflow_versions","list_agents","save_agent"]);
  if(userPortalActions.has(action)){
   const {data:portalMember,error:portalMemberError}=await db.from("workspace_members").select("role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();
   if(portalMemberError)return reply({error:"User Portal membership could not be verified."},503);
@@ -462,6 +462,80 @@ Deno.serve(async(request:Request)=>{
    const {data:updated,error}=await db.from("support_tickets").update({status:"open",updated_at:new Date().toISOString(),last_message_at:new Date().toISOString()}).eq("id",ticketId).eq("owner_uid",uid).select("id,status,updated_at,last_message_at").single();
    if(error)throw error;return reply({ticket:updated});
   }
+
+  if(action==="list_verification_requests"){
+   const {data,error}=await db.from("verification_requests").select("id,verification_type,legal_name,country_code,summary,status,applicant_note,reviewer_note,submitted_at,updated_at").eq("workspace_key","spark-ai").eq("owner_uid",uid).order("updated_at",{ascending:false}).limit(30);
+   if(error)throw error;return reply({requests:data??[]});
+  }
+  if(action==="get_verification_request"){
+   const requestId=typeof body.requestId==="string"?body.requestId:"";if(!/^[0-9a-f-]{36}$/i.test(requestId))return reply({error:"Invalid verification request."},400);
+   const {data:request,error:re}=await db.from("verification_requests").select("id,verification_type,legal_name,country_code,summary,status,applicant_note,reviewer_note,submitted_at,updated_at").eq("id",requestId).eq("workspace_key","spark-ai").eq("owner_uid",uid).maybeSingle();
+   if(re)throw re;if(!request)return reply({error:"Verification request not found."},404);
+   const [{data:evidence,error:ee},{data:events,error:ve}]=await Promise.all([
+    db.from("verification_evidence").select("id,evidence_type,original_filename,content_type,byte_size,created_at").eq("request_id",requestId).eq("owner_uid",uid).order("created_at",{ascending:true}),
+    db.from("verification_events").select("event_type,from_status,to_status,metadata,created_at").eq("request_id",requestId).eq("workspace_key","spark-ai").order("created_at",{ascending:true}).limit(100)
+   ]);
+   if(ee)throw ee;if(ve)throw ve;return reply({request,evidence:evidence??[],events:events??[]});
+  }
+  if(action==="create_verification_request"){
+   const verificationType=typeof body.verificationType==="string"?body.verificationType:"",legalName=typeof body.legalName==="string"?body.legalName.trim():"",countryCode=typeof body.countryCode==="string"?body.countryCode.toUpperCase():"KE",summary=typeof body.summary==="string"?body.summary.trim():"";
+   if(!["identity","professional","institutional"].includes(verificationType)||legalName.length<2||legalName.length>160||!/^[A-Z]{2}$/.test(countryCode)||summary.length<10||summary.length>2000)return reply({error:"Provide a valid category, legal name, two-letter country code, and verification details."},400);
+   const {data:membership,error:me}=await db.from("workspace_members").select("role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();if(me)throw me;
+   if(!membership||membership.status!=="active"||!["member"].includes(membership.role))return reply({error:"An active standard or premium member account is required to submit verification."},403);
+   const {data:existing,error:xe}=await db.from("verification_requests").select("id").eq("workspace_key","spark-ai").eq("owner_uid",uid).eq("verification_type",verificationType).in("status",["submitted","in_review","needs_information"]).maybeSingle();if(xe)throw xe;if(existing)return reply({error:"You already have an active request in this category."},409);
+   const {data:request,error}=await db.from("verification_requests").insert({workspace_key:"spark-ai",owner_uid:uid,verification_type:verificationType,legal_name:legalName,country_code:countryCode,summary}).select("id,verification_type,legal_name,country_code,summary,status,applicant_note,reviewer_note,submitted_at,updated_at").single();if(error)throw error;
+   const {error:ae}=await db.from("verification_events").insert({workspace_key:"spark-ai",request_id:request.id,actor_uid:uid,actor_role:"member",event_type:"submitted",to_status:"submitted",metadata:{verification_type:verificationType}});if(ae)throw ae;
+   return reply({request},201);
+  }
+  if(action==="withdraw_verification_request"){
+   const requestId=typeof body.requestId==="string"?body.requestId:"";if(!/^[0-9a-f-]{36}$/i.test(requestId))return reply({error:"Invalid verification request."},400);
+   const {data:request,error:re}=await db.from("verification_requests").select("id,status").eq("id",requestId).eq("workspace_key","spark-ai").eq("owner_uid",uid).maybeSingle();if(re)throw re;if(!request)return reply({error:"Verification request not found."},404);
+   if(!["submitted","in_review","needs_information"].includes(request.status))return reply({error:"This request can no longer be withdrawn."},409);
+   const now=new Date().toISOString();const {data:updated,error}=await db.from("verification_requests").update({status:"withdrawn",updated_at:now}).eq("id",requestId).eq("owner_uid",uid).select("id,status,updated_at").single();if(error)throw error;
+   const {error:ae}=await db.from("verification_events").insert({workspace_key:"spark-ai",request_id:requestId,actor_uid:uid,actor_role:"member",event_type:"withdrawn",from_status:request.status,to_status:"withdrawn",metadata:{}});if(ae)throw ae;return reply({request:updated});
+  }
+  if(action==="resubmit_verification_request"){
+   const requestId=typeof body.requestId==="string"?body.requestId:"",applicantNote=typeof body.applicantNote==="string"?body.applicantNote.trim():"";
+   if(!/^[0-9a-f-]{36}$/i.test(requestId)||applicantNote.length<1||applicantNote.length>2000)return reply({error:"Provide the requested information (up to 2,000 characters)."},400);
+   const {data:request,error:re}=await db.from("verification_requests").select("id,status").eq("id",requestId).eq("workspace_key","spark-ai").eq("owner_uid",uid).maybeSingle();if(re)throw re;if(!request)return reply({error:"Verification request not found."},404);if(request.status!=="needs_information")return reply({error:"Additional information is not currently requested."},409);
+   const now=new Date().toISOString();const {data:updated,error}=await db.from("verification_requests").update({status:"submitted",applicant_note:applicantNote,updated_at:now}).eq("id",requestId).eq("owner_uid",uid).select("id,verification_type,legal_name,country_code,summary,status,applicant_note,reviewer_note,submitted_at,updated_at").single();if(error)throw error;
+   const {error:ae}=await db.from("verification_events").insert({workspace_key:"spark-ai",request_id:requestId,actor_uid:uid,actor_role:"member",event_type:"resubmitted",from_status:"needs_information",to_status:"submitted",metadata:{}});if(ae)throw ae;return reply({request:updated});
+  }
+  if(action==="create_verification_upload"){
+   const requestId=typeof body.requestId==="string"?body.requestId:"",evidenceType=typeof body.evidenceType==="string"?body.evidenceType:"",filename=typeof body.filename==="string"?body.filename.trim().slice(0,180):"",contentType=typeof body.contentType==="string"?body.contentType:"",byteSize=Number(body.byteSize);
+   if(!/^[0-9a-f-]{36}$/i.test(requestId)||!filename||filename.includes("/")||filename.includes("\\\\")||!["application/pdf","image/jpeg","image/png"].includes(contentType)||!Number.isInteger(byteSize)||byteSize<1||byteSize>15728640)return reply({error:"Choose a valid PDF, JPEG or PNG file up to 15 MB."},400);
+   const {data:request,error:re}=await db.from("verification_requests").select("id,verification_type,status").eq("id",requestId).eq("workspace_key","spark-ai").eq("owner_uid",uid).maybeSingle();if(re)throw re;if(!request)return reply({error:"Verification request not found."},404);
+   if(!["submitted","in_review","needs_information"].includes(request.status))return reply({error:"Evidence cannot be added to this request."},409);
+   const allowed:Record<string,string[]>={identity:["government_id_front","government_id_back","selfie"],professional:["professional_certificate","professional_license","other"],institutional:["institution_registration","institution_letter","other"]};
+   if(!allowed[request.verification_type]?.includes(evidenceType))return reply({error:"This evidence type does not match the selected verification category."},400);
+   const {count,error:ce}=await db.from("verification_evidence").select("id",{count:"exact",head:true}).eq("request_id",requestId).eq("owner_uid",uid);if(ce)throw ce;if((count??0)>=8)return reply({error:"A request can contain no more than eight evidence files."},409);
+   const ext=contentType==="application/pdf"?"pdf":contentType==="image/jpeg"?"jpg":"png",path=uid+"/"+requestId+"/"+crypto.randomUUID()+"."+ext;
+   const {data:signed,error}=await db.storage.from("spark-ai-verification-evidence").createSignedUploadUrl(path,{upsert:false});if(error)throw error;
+   return reply({path,token:signed.token});
+  }
+  if(action==="confirm_verification_upload"){
+   const requestId=typeof body.requestId==="string"?body.requestId:"",path=typeof body.path==="string"?body.path:"";
+   if(!/^[0-9a-f-]{36}$/i.test(requestId)||!path.startsWith(uid+"/"+requestId+"/")||path.length>512)return reply({error:"Invalid evidence upload reference."},400);
+   const {data:request,error:re}=await db.from("verification_requests").select("id,verification_type,status").eq("id",requestId).eq("workspace_key","spark-ai").eq("owner_uid",uid).maybeSingle();if(re)throw re;if(!request)return reply({error:"Verification request not found."},404);
+   if(!["submitted","in_review","needs_information"].includes(request.status))return reply({error:"Evidence cannot be attached to this request."},409);
+   const {data:file,error:fe}=await db.storage.from("spark-ai-verification-evidence").download(path);if(fe)throw fe;
+   const bytes=new Uint8Array(await file.arrayBuffer());if(bytes.length<1||bytes.length>15728640)return reply({error:"Uploaded evidence exceeds the permitted file size."},400);
+   const starts=(signature:number[])=>signature.every((value,index)=>bytes[index]===value);
+   let contentType="",ext="";
+   if(starts([0x25,0x50,0x44,0x46])){contentType="application/pdf";ext=".pdf"}
+   else if(starts([0xff,0xd8,0xff])){contentType="image/jpeg";ext=".jpg"}
+   else if(starts([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a])){contentType="image/png";ext=".png"}
+   else{await db.storage.from("spark-ai-verification-evidence").remove([path]);return reply({error:"The uploaded file content does not match an accepted PDF, JPEG or PNG format."},400)}
+   if(!path.toLowerCase().endsWith(ext)){await db.storage.from("spark-ai-verification-evidence").remove([path]);return reply({error:"The uploaded file extension does not match its content."},400)}
+   const parts=path.split("/"),{data:existing,error:ee}=await db.from("verification_evidence").select("id").eq("object_path",path).maybeSingle();if(ee)throw ee;if(existing)return reply({error:"This evidence file has already been registered."},409);
+   const {count,error:ce}=await db.from("verification_evidence").select("id",{count:"exact",head:true}).eq("request_id",requestId).eq("owner_uid",uid);if(ce)throw ce;if((count??0)>=8)return reply({error:"A request can contain no more than eight evidence files."},409);
+   const evidenceType=typeof body.evidenceType==="string"?body.evidenceType:"other";
+   const allowed:Record<string,string[]>={identity:["government_id_front","government_id_back","selfie"],professional:["professional_certificate","professional_license","other"],institutional:["institution_registration","institution_letter","other"]};
+   if(!allowed[request.verification_type]?.includes(evidenceType)){await db.storage.from("spark-ai-verification-evidence").remove([path]);return reply({error:"Evidence type does not match the request."},400)}
+   const {data:evidence,error}=await db.from("verification_evidence").insert({workspace_key:"spark-ai",request_id:requestId,owner_uid:uid,evidence_type:evidenceType,object_path:path,original_filename:(typeof body.filename==="string"?body.filename:"evidence").slice(0,180),content_type:contentType,byte_size:bytes.length}).select("id,evidence_type,original_filename,content_type,byte_size,created_at").single();if(error)throw error;
+   const {error:ae}=await db.from("verification_events").insert({workspace_key:"spark-ai",request_id:requestId,actor_uid:uid,actor_role:"member",event_type:"evidence_added",metadata:{evidence_id:evidence.id,content_type:contentType,byte_size:bytes.length}});if(ae)throw ae;return reply({evidence},201);
+  }
+
   return reply({error:"Unknown data operation."},400);
  }catch(error){console.error("Spark AI data operation failed",error instanceof Error?error.message:"unknown");return reply({error:"Spark AI data operation failed."},500)}
 });
