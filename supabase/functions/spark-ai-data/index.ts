@@ -29,7 +29,7 @@ Deno.serve(async(request:Request)=>{
  if(userPortalActions.has(action)){
   const {data:portalMember,error:portalMemberError}=await db.from("workspace_members").select("role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();
   if(portalMemberError)return reply({error:"User Portal membership could not be verified."},503);
-  if(portalMember?.status==="active"&&(portalMember.role==="founder"||portalMember.role==="admin"))return reply({error:"This account must use its dedicated private portal. User Portal access is restricted to Standard and Premium accounts."},403);
+  if(portalMember?.role==="founder"||portalMember.role==="admin")return reply({error:"This account must use its dedicated private portal. User Portal access is restricted to Standard and Premium accounts."},403);
  }
  try{
   if(action==="bootstrap_founder"){
@@ -129,7 +129,7 @@ Deno.serve(async(request:Request)=>{
    ]);
    if(error)throw error;if(entitlementError)throw entitlementError;if(modelError)throw modelError;
    const rows=data??[],sum=(items:typeof rows)=>items.reduce((a,r)=>({requests:a.requests+Number(r.request_count||0),inputTokens:a.inputTokens+Number(r.input_tokens||0),outputTokens:a.outputTokens+Number(r.output_tokens||0)}),{requests:0,inputTokens:0,outputTokens:0});
-   const {data:membership,error:membershipError}=await db.from("workspace_members").select("role").eq("workspace_key","spark-ai").eq("member_uid",uid).eq("status","active").maybeSingle();
+   const {data:membership,error:membershipError}=await db.from("workspace_members").select("role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();
    if(membershipError)throw membershipError;
    const role=membership?.role==="founder"?"founder":membership?.role==="admin"?"admin":entitlement?.plan==="premium"?"premium":"free";
    const plan=role,limits=role==="founder"?{dailyRequests:null,monthlyRequests:null,maxInputTokens:8000,maxOutputTokens:1500}:role==="admin"?{dailyRequests:100,monthlyRequests:2000,maxInputTokens:8000,maxOutputTokens:1500}:role==="premium"?{dailyRequests:100,monthlyRequests:3000,maxInputTokens:8000,maxOutputTokens:1500}:{dailyRequests:10,monthlyRequests:200,maxInputTokens:4000,maxOutputTokens:768};
