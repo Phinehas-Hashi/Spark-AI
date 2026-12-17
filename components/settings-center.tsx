@@ -29,7 +29,8 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
  const [displayName,setDisplayName]=useState("");
  const [workspaceName,setWorkspaceName]=useState("Spark AI");
  const [defaultModel,setDefaultModel]=useState(DEFAULT_FREE_CHAT_MODEL);
- const [personalization,setPersonalization]=useState<Personalization>(defaultPersonalization);\n const [notifications,setNotifications]=useState({securityAlerts:true,usageAlerts:true,productUpdates:false});
+ const [personalization,setPersonalization]=useState<Personalization>(defaultPersonalization);
+ const [notifications,setNotifications]=useState({securityAlerts:true,usageAlerts:true,productUpdates:false});
  const [saving,setSaving]=useState(false);
  const [notice,setNotice]=useState("");
  const [error,setError]=useState("");
@@ -62,7 +63,8 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
     const model=typeof data.settings?.default_model==="string"?data.settings.default_model:DEFAULT_FREE_CHAT_MODEL;
     setDefaultModel(model);onDefaultModelChange(model);
     const prefs={...defaultPersonalization,...(data.personalization||{})};
-    setPersonalization(prefs);onPersonalizationChange(prefs);\n    const incomingNotifications=data.settings?.notifications||{};setNotifications({securityAlerts:incomingNotifications.securityAlerts!==false,usageAlerts:incomingNotifications.usageAlerts!==false,productUpdates:incomingNotifications.productUpdates===true});
+    setPersonalization(prefs);onPersonalizationChange(prefs);
+    const incomingNotifications=data.settings?.notifications||{};setNotifications({securityAlerts:incomingNotifications.securityAlerts!==false,usageAlerts:incomingNotifications.usageAlerts!==false,productUpdates:incomingNotifications.productUpdates===true});
    }catch(e){if(!cancelled)setError(e instanceof Error?e.message:"Could not load settings.");}
   })();
   return()=>{cancelled=true};
