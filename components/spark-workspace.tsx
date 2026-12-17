@@ -12,6 +12,7 @@ import AIAgents from "@/components/ai-agents";
 import SavedItems from "@/components/saved-items";
 import SupportCenter from "@/components/support-center";
 import VerificationCenter from "@/components/verification-center";
+import ModerationCenter from "@/components/moderation-center";
 import {extractChatAttachment,type ChatAttachment} from "@/lib/knowledge/chat-attachment";
 import {DEFAULT_FREE_CHAT_MODEL,isFreeChatModel,FREE_CHAT_MODELS} from "@/lib/spark-ai/models";
 import { useChat } from "@ai-sdk/react";
@@ -35,7 +36,8 @@ const navigation: Array<{label:string;icon:LucideIcon;section:string}> = [
   { label: "Usage", icon: Activity, section: "MANAGE" },
   { label: "Settings", icon: Settings2, section: "MANAGE" },
   { label: "Verification", icon: ShieldCheck, section: "MANAGE" },
-  { label: "Support", icon: ShieldCheck, section: "MANAGE" }
+  { label: "Support", icon: ShieldCheck, section: "MANAGE" },
+  { label: "Report a concern", icon: ShieldCheck, section: "MANAGE" }
 ];
 
 const prompts = [
@@ -645,8 +647,10 @@ export default function SparkWorkspace() {
           </div>
          ) : active === "Verification" ? (
           <VerificationCenter />
-        ) : active === "Support" ? (
+         ) : active === "Support" ? (
           <SupportCenter />
+        ) : active === "Report a concern" ? (
+          <ModerationCenter />
         ) : active === "Settings" ? (
           <SettingsCenter onDefaultModelChange={setSelectedModel} userId={user.uid} userEmail={user.email || ""} onProfileNameChange={setProfileDisplayName} onPersonalizationChange={setPersonalization} onOpenHistory={()=>setActive("History")} onOpenKnowledgeBase={()=>setActive("Knowledge Base")} onOpenModelHub={()=>setActive("Model Hub")} onOpenUsage={()=>setActive("Usage")} usageSummary={usageSummary} usageLoading={usageLoading} availableModelIds={modelHub.filter(model=>model.priceStatus==="verified-zero").map(model=>model.id)} modelHubLoading={modelHubLoading} />
         ) : active === "Saved Items" ? (<SavedItems onOpenConversation={id=>{void openConversation(id);}} />) : active === "History" ? (
