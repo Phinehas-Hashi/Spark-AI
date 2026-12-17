@@ -155,6 +155,8 @@ Each portal must have independent navigation, layout and server-enforced permiss
 - [x] Retain reports for 180 days after submission or 90 days after resolution/dismissal, whichever comes first; scheduled retention worker deletes expired reports and cascades event history.
 - [ ] Deploy Edge Functions only after CI and security review; complete manual acceptance on one preview.
 
+Detailed security and manual acceptance matrix: `docs/PORTAL_2_SECURITY_TEST_MATRIX.md`.
+
 ### Shared Knowledge Library — implementation committed; not live
 - [x] Separate private schema table for shared resources; RLS enabled, direct anon/authenticated privileges revoked, service-role access only.
 - [x] Administrator resource list/detail, create/edit, category and tag management, draft/publish/unpublish/archive lifecycle.
