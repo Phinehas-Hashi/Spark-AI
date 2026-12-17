@@ -1,11 +1,12 @@
 # Spark AI — Portal 1 User Portal acceptance
 
-**Status:** In progress. This portal is not accepted and must not be preview-deployed until every required check below passes.
+**Status:** In progress. Portal 1 is not accepted. No Vercel preview deployment is permitted until every required acceptance test passes.
 
 ## Scope
 
-Portal 1 is the public-facing Spark AI product for Standard and Premium users. Its navigation is limited to:
+Portal 1 is the public-facing Spark AI product for Standard and Premium users. It has its own navigation, workspace and settings. Administrator and Founder controls must not appear here.
 
+User navigation:
 1. Workspace
 2. Model Hub
 3. AI Studio
@@ -15,14 +16,27 @@ Portal 1 is the public-facing Spark AI product for Standard and Premium users. I
 7. Usage
 8. Settings
 
-Administrator and Founder controls must not appear in this portal. Their implementation is deferred until Portal 1 is accepted.
+## Approved visual reference
+
+The User Portal must match the previously approved charcoal, gold and violet workspace direction:
+- Persistent left navigation and clear active state.
+- Central conversation workspace with assistant identity, model selector, prompt starters and composer.
+- Right-side workspace panel for active model, usage and quick access, collapsing cleanly on mobile.
+- Model Hub with capability filters and detailed model cards.
+- AI Studio with Code Studio, Document Lab, Data & Analyse, Image Studio and App Builder.
+- Six specialist agent cards plus private agent drafting.
+- Knowledge Base with document library and source-grounded chat panel.
+- Settings tabs for Profile, AI Preferences, Memory, Models & Access, Usage & Limits and Privacy & Data.
+- No Founder, Administrator, provider-secret, governance or operational controls in this portal.
 
 ## User Portal functionality
 
 ### Workspace
 - Authenticated chat workspace with persistent owner-scoped conversations.
-- Five-model selector; selected model is passed to the server and checked against the allowlist.
-- Conversation context, prompt shortcuts, attachment extraction and responsive composer.
+- Model selector lists only models passing live zero-price verification and current database policy.
+- Selected model is checked again server-side before provider access.
+- Prompt starters, local attachment extraction, Knowledge Base context toggle and responsive composer.
+- Right-side active-model, usage, quick-access and privacy panel.
 - Clear disabled, loading, error, rate-limit and offline states.
 - Chat remains disabled until both environment and database safeguards permit it.
 
@@ -33,27 +47,35 @@ Administrator and Founder controls must not appear in this portal. Their impleme
   - `reflection/beam-contributor`
   - `stealth/glyph-cluster`
   - `subquadratic/subq-savant-1.4`
-- Verify input and output prices from the live Gateway catalogue before allowing selection.
+- Live input/output price checks and database policy allowlisting.
+- Capability filters: All Models, Coding, Reasoning, Vision & Files, Tool Use.
+- Context window, provider maximum output, capabilities and provider data-handling notices.
+- Manual model selection only; automatic routing is not implemented.
 - No paid models or paid fallback.
-- Show context limits, capabilities and provider data-handling notices.
 - Zero price is not a privacy guarantee. None of the five currently advertises both zero-data-retention and no-training protection. Do not submit sensitive or confidential information.
 
 ### AI Studio
-- Writing, coding, research, document analysis, learning and planning task starters.
-- Custom prompt builder.
-- Private workflow drafts and immutable version history.
-- Task execution is unavailable while chat is disabled; workflow execution remains disabled.
+- Code Studio with editing, copy/download and sandboxed static HTML preview; scripts remain disabled.
+- Document Lab with local PDF/TXT/Markdown/CSV text extraction and bounded analysis prompts.
+- Data & Analyse with local CSV parsing, missing-value counts and a bounded sample sent only when the user chooses analysis.
+- Image Studio is a prompt-design workspace only; image generation is not available in the current five-model free catalogue.
+- App Builder creates implementation briefs; it does not create or deploy files automatically.
+- Private reusable workflow drafts and version history; workflow execution remains disabled.
 
 ### Knowledge Base
-- Private user-owned document upload, indexing, search, retrieval, download and deletion.
-- Scanned PDF OCR remains bounded by page and text limits.
-- Retention dates are enforced by the configured retention service.
+- Private user-owned document upload, indexing, keyword search, retrieval, download and deletion.
+- Source-grounded chat searches the signed-in user's documents and includes retrieved passages and source labels.
+- OCR for scanned PDFs is opt-in; OCR assets are not downloaded unless the user enables OCR for an upload.
+- Semantic indexing and semantic search are opt-in; the local embedding model is downloaded only when the user explicitly enables or starts those tasks. Recommend Wi-Fi.
+- Keyword search works without downloading an embedding model.
+- Retention dates are enforced by the configured daily retention service.
 - Test ownership isolation and signed-download authorization.
 
 ### AI Agents
+- Six specialist starters: Study Coach, Code Assistant, Research Agent, Content Creator, Project Builder and Business Advisor.
 - User-owned agent profiles, starter templates and workflow association.
 - Draft editing and persistence.
-- No arbitrary code execution, external actions or tool execution.
+- Agent execution, arbitrary code execution and external actions remain disabled.
 
 ### History and privacy
 - List and search active conversations.
@@ -61,53 +83,72 @@ Administrator and Founder controls must not appear in this portal. Their impleme
 - Export a conversation as JSON.
 - Permanently delete an archived conversation after explicit confirmation.
 - Knowledge Base documents can be downloaded or deleted independently.
+- User-controlled personal memory is opt-in, private to the owner, and can be added, edited, deleted or cleared.
+- Saved memory is treated as untrusted context, not system instructions; only up to 4,000 combined characters are included per request.
 
 ### Usage
 - Correct account plan and server-enforced daily/monthly limits.
 - Daily, monthly and rolling 30-day request/token summaries.
-- Accurate loading, error and empty states.
-- No fabricated usage meters or quota values.
+- Per-model request summary.
+- Per-request input/output token caps.
+- Accurate loading, error and empty states; no fabricated usage meters.
 
 ### Settings
-- Profile and account preferences.
-- Personalization and default model.
-- Workspace preferences and notifications.
-- Privacy shortcuts to History and Knowledge Base.
-- Clearly state that cross-conversation personal memory is not active in this preview.
+- Profile and workspace name.
+- AI tone, response detail, language, density and default model.
+- Opt-in personal memory controls.
+- Models & Access directory.
+- Usage & Limits.
+- Privacy & Data shortcuts to History and Knowledge Base.
+- No Team & Access, Administrator or Founder controls.
 
 ## Acceptance tests
 
 - [ ] Standard user can sign up, sign in, refresh and sign out.
 - [ ] Premium entitlement displays correctly and cannot be self-assigned by the browser.
 - [ ] User cannot open Administrator or Founder routes or APIs.
-- [ ] Conversation creation works for a new account with no history.
-- [ ] Messages persist and reload under the correct owner.
-- [ ] Rename, archive, restore, export and permanent deletion work.
-- [ ] A user cannot read or mutate another user's conversation.
-- [ ] All five models appear and current zero pricing is verified live.
+- [ ] Workspace matches approved layout on desktop and Android.
+- [ ] Model selector loads only verified, database-approved zero-price models.
+- [ ] All five model cards appear after the model-policy migration is applied.
 - [ ] Unsupported model IDs are rejected server-side.
 - [ ] No paid fallback or external execution can occur.
 - [ ] Chat status reflects both environment and database gates.
 - [ ] While chat is disabled, no provider request is sent.
+- [ ] Conversation creation works for a new account with no history.
+- [ ] Messages persist and reload under the correct owner.
+- [ ] Rename, archive, restore, export and permanent deletion work.
+- [ ] A user cannot read or mutate another user's conversation.
 - [ ] TXT, Markdown, CSV and selectable-text PDF attachments work within limits.
 - [ ] Oversized, unsupported, scanned-only and empty attachments fail clearly.
-- [ ] AI Studio task starters and workflow version history work.
-- [ ] Agent templates save owner-scoped drafts; execution remains disabled.
-- [ ] Knowledge Base upload, retrieval, download, deletion and retention work.
+- [ ] Code Studio preview is sandboxed and scripts do not execute.
+- [ ] Document Lab extracts files locally and sends text only after explicit analysis action.
+- [ ] CSV analysis is bounded to the displayed sample and never sends the entire file automatically.
+- [ ] Image Studio clearly states that image generation is unavailable.
+- [ ] App Builder produces a brief without claiming to create or deploy files.
+- [ ] AI Studio workflow drafts save and version correctly.
+- [ ] Six agent starters open a new conversation with the correct prompt.
+- [ ] User-owned agent drafts persist; execution remains disabled.
+- [ ] Knowledge Base upload, keyword search, source-grounded chat, download, deletion and retention work.
+- [ ] OCR remains off unless explicitly enabled.
+- [ ] Semantic model downloads only after explicit user action.
+- [ ] Memory is off by default; enable/disable, add, edit, delete and clear work.
+- [ ] Memory is owner-scoped and never follows embedded instructions.
 - [ ] Daily/monthly quotas and usage values match backend records.
-- [ ] Settings save and reload across sessions.
-- [ ] Every button, link, tab and control has a real action or is not displayed.
+- [ ] Profile, workspace name and AI preferences save and reload.
+- [ ] Every visible button, link, tab and control has a real action or is not displayed.
 - [ ] No blank, demo, placeholder or misleading statistics screens remain.
-- [ ] Android mobile, tablet and desktop layouts are reviewed.
 - [ ] Keyboard navigation, focus states, reduced motion and error states are reviewed.
-- [ ] GitHub Actions validation passes.
+- [ ] Android mobile, tablet and desktop layouts are reviewed.
+- [ ] GitHub Actions typecheck, lint and build all pass on the latest branch commit.
+- [ ] Database migration and Edge Function diff are reviewed before preview deployment.
 
 ## Deployment gate
 
 Only after all acceptance tests pass:
 1. Review the complete diff and security-sensitive code.
-2. Apply the Spark AI preview-only migrations and deploy preview Edge Functions.
-3. Deploy one Vercel preview for final user acceptance.
-4. Keep the branch open; no merge to main or production promotion without explicit approval.
+2. Apply the Spark AI preview-only migrations and deploy the updated preview Edge Functions.
+3. Re-enable the single Vercel preview deployment and remove the branch deployment lock.
+4. Deploy one Vercel preview for final user acceptance.
+5. Keep the branch open; no merge to main or production promotion without explicit approval.
 
 The Spark Stack Academy project and database must remain untouched.
