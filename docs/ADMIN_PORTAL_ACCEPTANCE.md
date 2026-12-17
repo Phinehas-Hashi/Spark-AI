@@ -111,6 +111,7 @@ The code is committed but not deployed. Do not present verification or moderatio
 - [ ] Administrator can create a draft with valid title, summary, category, tags and Markdown content.
 - [ ] Drafts and archived resources are not returned to member APIs, including guessed UUID requests.
 - [ ] Saving an edited published resource automatically returns it to draft and removes it from member visibility until republished.
+- [x] Resource mutations and metadata-only audit entries are transactional; editing a published resource returns it to draft. Rollback-only SQL lifecycle/audit test passed.
 - [ ] Only an active Administrator with recent authentication can create, edit, publish, unpublish or archive resources.
 - [ ] Active Standard/Premium members can list and open published resources only.
 - [ ] Inactive members, suspended members, and non-members are denied; admins and Founder cannot use the member endpoint.
