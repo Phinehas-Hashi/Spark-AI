@@ -131,8 +131,19 @@ Each portal must have independent navigation, layout and server-enforced permiss
 - [x] Server-side active-role checks and recent authentication for privileged operations.
 - [x] Acceptance plan and security checklist: `docs/ADMIN_PORTAL_ACCEPTANCE.md`.
 
+### Account Verification — foundation committed; workflow still in progress
+- [x] Private schema for identity, professional, and institutional verification requests.
+- [x] Evidence metadata and private evidence bucket (PDF/JPEG/PNG, 15 MB limit).
+- [x] Review statuses, one-active-request-per-category constraint, and transition event history.
+- [x] RLS enabled and direct client table grants revoked; service-role-only backend model.
+- [ ] User-facing submission, status, and additional-information flow.
+- [ ] Secure upload/download endpoints with ownership checks, file signature validation, and rate limits.
+- [ ] Administrator review queue, evidence viewer, and decision workflow with recent-auth checks.
+- [ ] Define evidence retention/deletion and incident handling before enabling submissions.
+- [ ] End-to-end tests for user ownership, cross-user denial, and administrator permissions.
+
 ### Not yet implemented
-- [ ] Account verification requests and review workflow.
+- [ ] Moderation reports and case handling.
 - [ ] Moderation reports and case management.
 - [ ] Support ticket end-to-end acceptance tests, Edge Function deployment, and security review.
 - [ ] Shared Knowledge Base resources and access controls.
