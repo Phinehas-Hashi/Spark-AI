@@ -1,7 +1,7 @@
 "use client";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {useSparkAuth} from "@/components/auth-provider";
-import {ArrowLeft,BookOpen,Search,RefreshCw,Clock3,Tag} from "lucide-react";
+import {ArrowLeft,Search,RefreshCw,Clock3,Tag} from "lucide-react";
 type Resource={id:string;title:string;summary:string;category:string;tags:string[];content_markdown?:string;published_at:string;updated_at:string};
 const categories=[["all","All topics"],["getting_started","Getting started"],["account_and_security","Account & security"],["models_and_usage","Models & usage"],["workspace_features","Workspace features"],["policies_and_safety","Policies & safety"],["troubleshooting","Troubleshooting"],["announcements","Announcements"],["other","Other"]];
 function renderContent(source:string){
