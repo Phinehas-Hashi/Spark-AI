@@ -6,8 +6,8 @@
 - Active branch: `design/spark-ai-workspace`
 - Keep this branch open.
 - Do not merge to `main` or deploy production without explicit approval.
-- Do not create Vercel preview deployments until Portal 1 implementation, latest CI and security review pass; then deploy one preview for manual acceptance.
-- Vercel preview deployments are currently disabled and the branch deployment lock remains in place.
+- Portal 1 preview was deployed once after implementation, CI and security review. User completed manual acceptance and confirmed all tests passed on 17 December 2026.
+- The accepted preview deployment is available; no additional preview deployments are required for Portal 1 closeout.
 - Spark AI preview Supabase project only: `xwvkyawaxsogvszfhioc`.
 - Never modify Spark Stack Academy Supabase project `jiqejvhvebuadxojpxpg`.
 - No paid models, paid fallbacks, external execution or provider activation while readiness gates are closed.
@@ -24,7 +24,7 @@ Each portal must have independent navigation, layout and server-enforced permiss
 
 ## Portal 1 — User Portal
 
-**Status: implementation in progress; not accepted; no preview deployment.**
+**Status: ACCEPTED by user on 17 December 2026. Manual acceptance passed on the single preview deployment.**
 
 ### User experience and navigation
 
@@ -166,10 +166,12 @@ The catalogue must be checked against live provider availability and zero input/
 
 ## Current release gate
 
-- Chat disabled.
-- Paid models and paid fallbacks disabled.
-- External execution disabled.
-- No production deployment.
-- No preview deployment until Portal 1 implementation, latest CI and security review pass; then deploy one preview for manual acceptance.
-- No merge to main.
+- Portal 1 User Portal accepted by the user after all manual tests passed.
+- Development branch remains open for review; no merge to `main` has occurred.
+- Chat remains disabled.
+- Paid models and paid fallbacks remain disabled.
+- External execution remains disabled.
+- No production deployment or provider activation.
+- No further preview deployment required for Portal 1.
+- Portal 2 and Portal 3 remain deferred until separately authorized.
 - No Academy database or deployment changes.
