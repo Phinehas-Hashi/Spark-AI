@@ -8,7 +8,7 @@ import {getFirebaseAuth} from "@/lib/firebase/client";
 
 type Member={memberUid:string;email:string;displayName:string;role:"founder"|"admin"|"member";status:"active"|"suspended";createdAt?:string;requests:number;inputTokens:number;outputTokens:number};
 type Invitation={id:string;email:string;role:string;status:string;expires_at:string;created_at:string};
-type Overview={last30Days:{requests:number;inputTokens:number;outputTokens:number};memberUsage:Member[];serviceStatus?:{identity:string;database:string;aiExecution:string;emailDelivery:string;providerCallsWhileDisabled:boolean}};
+type Overview={last30Days:{requests:number;inputTokens:number;outputTokens:number};memberUsage:Member[];serviceStatus?:{identity:string;database:string;aiExecution:string;emailDelivery:string}};
 type Tab="overview"|"members"|"invitations"|"usage"|"service-status"|"permissions";
 export default function AdminPortal(){
  const {user}=useSparkAuth();const router=useRouter();
