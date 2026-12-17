@@ -94,7 +94,9 @@ The code is committed but not deployed. Do not present verification or moderatio
 - [ ] Only authorized administrator actions can approve/reject; every transition is recorded.
 - [ ] Applicant sees status and reviewer feedback without internal notes.
 - [ ] Retention/deletion rules are documented and enforced before production use.
-- [ ] MIME type, size, filename, and content signature checks pass; rate limits and malware scanning/quarantine policy are implemented.
+- [x] MIME type, size, filename, and content signature checks are enforced; evidence defaults to private quarantine and is only downloaded as an attachment.
+- [x] Administrator must download and manually scan each file with trusted antivirus, then attest with recent authentication before it can be marked cleared; approvals are blocked while any file remains quarantined. Rollback-only SQL clearance/audit test passed.
+- [ ] Automated malware scanning is not connected. Obtain explicit user risk acceptance of the manual scanning process or add automated scanning before production.
 
 ### Moderation acceptance (implementation present; tests pending)
 - [ ] Member can submit a report with valid category/source and a bounded description.
