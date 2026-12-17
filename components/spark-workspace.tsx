@@ -505,6 +505,7 @@ export default function SparkWorkspace() {
                <button className="side-link" onClick={()=>setActive("AI Studio")}>AI Studio <ChevronRight size={13}/></button>
                <button className="side-link" onClick={()=>setActive("Knowledge Base")}>Knowledge Base <ChevronRight size={13}/></button>
                <button className="side-link" onClick={()=>setActive("AI Agents")}>Specialist agents <ChevronRight size={13}/></button>
+               <button className="side-link" onClick={()=>setActive("Saved Items")}>Saved Items <ChevronRight size={13}/></button>
               </section>
               <section className="workspace-side-card">
                <p className="workspace-side-title"><ShieldCheck size={11} style={{display:"inline",verticalAlign:"middle",marginRight:5}}/> PRIVACY & SAFETY</p>
