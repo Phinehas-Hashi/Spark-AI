@@ -11,6 +11,7 @@ import AIStudio from "@/components/ai-studio";
 import AIAgents from "@/components/ai-agents";
 import SavedItems from "@/components/saved-items";
 import SupportCenter from "@/components/support-center";
+import VerificationCenter from "@/components/verification-center";
 import {extractChatAttachment,type ChatAttachment} from "@/lib/knowledge/chat-attachment";
 import {DEFAULT_FREE_CHAT_MODEL,isFreeChatModel,FREE_CHAT_MODELS} from "@/lib/spark-ai/models";
 import { useChat } from "@ai-sdk/react";
@@ -33,6 +34,7 @@ const navigation: Array<{label:string;icon:LucideIcon;section:string}> = [
   { label: "History", icon: History, section: "WORKSPACE" },
   { label: "Usage", icon: Activity, section: "MANAGE" },
   { label: "Settings", icon: Settings2, section: "MANAGE" },
+  { label: "Verification", icon: ShieldCheck, section: "MANAGE" },
   { label: "Support", icon: ShieldCheck, section: "MANAGE" }
 ];
 
@@ -641,6 +643,8 @@ export default function SparkWorkspace() {
             <section className="usage-models"><h2>Model usage · last 30 days</h2>{usageLoading?<p className="muted">Loading model usage…</p>:usageSummary?.modelUsage?.length?usageSummary.modelUsage.map(item=>{const model=FREE_CHAT_MODELS.find(candidate=>candidate.id===item.model);return <div className="usage-model-row" key={item.model}><span><strong>{model?.name||item.model}</strong><small>{model?.provider||item.model.split("/")[0]}</small></span><strong>{item.requests.toLocaleString()} requests</strong></div>}):<p className="muted">No assistant responses have been recorded in the last 30 days.</p>}</section>
             <div className="usage-note">{usageLoading ? "Loading usage records…" : "Usage reporting reads private daily records. Daily and monthly limits are enforced before provider calls. Model availability and zero pricing can change; paid-model fallback is blocked."}</div>
           </div>
+         ) : active === "Verification" ? (
+          <VerificationCenter />
         ) : active === "Support" ? (
           <SupportCenter />
         ) : active === "Settings" ? (
