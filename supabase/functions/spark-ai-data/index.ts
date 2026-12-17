@@ -476,12 +476,11 @@ Deno.serve(async(request:Request)=>{
    const category=typeof body.category==="string"?body.category:"",sourceType=typeof body.sourceType==="string"?body.sourceType:"other";
    const sourceLabel=typeof body.sourceLabel==="string"?body.sourceLabel.trim():"",excerpt=typeof body.excerpt==="string"?body.excerpt.trim():"",description=typeof body.description==="string"?body.description.trim():"";
    if(!categories.includes(category)||!sources.includes(sourceType)||sourceLabel.length>160||excerpt.length>5000||description.length<10||description.length>3000)return reply({error:"Provide a valid report category, source, and description (10–3,000 characters)."},400);
-   const {count,error:rateError}=await db.from("moderation_reports").select("id",{count:"exact",head:true}).eq("workspace_key","spark-ai").eq("reporter_uid",uid).gte("created_at",new Date(Date.now()-24*60*60*1000).toISOString());
-   if(rateError)throw rateError;if((count??0)>=5)return reply({error:"You can submit up to five reports in a 24-hour period."},429);
-   const {data:report,error}=await db.from("moderation_reports").insert({workspace_key:"spark-ai",reporter_uid:uid,category,source_type:sourceType,source_label:sourceLabel||null,reported_excerpt:excerpt||null,description}).select("id,category,source_type,source_label,description,status,created_at,updated_at").single();
-   if(error)throw error;
-   const {error:eventError}=await db.from("moderation_report_events").insert({workspace_key:"spark-ai",report_id:report.id,actor_uid:uid,actor_role:"member",event_type:"submitted",to_status:"submitted"});
-   if(eventError)throw eventError;return reply({report},201);
+   const {data:created,error}=await db.rpc("create_moderation_report",{p_reporter_uid:uid,p_category:category,p_source_type:sourceType,p_source_label:sourceLabel,p_excerpt:excerpt,p_description:description});
+   if(error){if(error.message?.includes("moderation_rate_limit"))return reply({error:"You can submit up to five reports in a 24-hour period."},429);throw error;}
+   const report=Array.isArray(created)?created[0]:created;
+   if(!report)return reply({error:"The moderation report could not be created."},500);
+   return reply({report},201);
   }
   if(action==="list_support_tickets"){
    const {data,error}=await db.from("support_tickets").select("id,subject,category,status,created_at,updated_at,last_message_at").eq("workspace_key","spark-ai").eq("owner_uid",uid).order("updated_at",{ascending:false}).limit(50);
