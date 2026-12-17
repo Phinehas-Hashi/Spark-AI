@@ -6,7 +6,7 @@
 - Active branch: `design/spark-ai-workspace`
 - Keep this branch open.
 - Do not merge to `main` or deploy production without explicit approval.
-- Do not create Vercel preview deployments until Portal 1 is complete and its acceptance checklist passes.
+- Do not create Vercel preview deployments until Portal 1 implementation, latest CI and security review pass; then deploy one preview for manual acceptance.
 - Vercel preview deployments are currently disabled and the branch deployment lock remains in place.
 - Spark AI preview Supabase project only: `xwvkyawaxsogvszfhioc`.
 - Never modify Spark Stack Academy Supabase project `jiqejvhvebuadxojpxpg`.
@@ -105,9 +105,9 @@ Each portal must have independent navigation, layout and server-enforced permiss
 - [ ] Latest-commit GitHub Actions lint passes.
 - [ ] Latest-commit production build passes.
 - [ ] Review complete diff for security and visual parity.
-- [ ] Complete the full acceptance checklist in `docs/USER_PORTAL_ACCEPTANCE.md`.
-- [ ] Only after all items pass: apply preview-only migrations, deploy preview Edge Functions and create one Vercel preview deployment.
-- [ ] Obtain user acceptance of the preview before starting Portal 2.
+- [ ] Complete the implementation and static review checklist in `docs/USER_PORTAL_ACCEPTANCE.md`.
+- [ ] After implementation, CI and security review pass: apply preview-only migrations, deploy preview Edge Functions and create one Vercel preview deployment.
+- [ ] Complete the manual acceptance checklist on the preview and obtain user acceptance before starting Portal 2.
 
 ## Portal 2 — Administrator Portal
 
@@ -168,6 +168,6 @@ The catalogue must be checked against live provider availability and zero input/
 - Paid models and paid fallbacks disabled.
 - External execution disabled.
 - No production deployment.
-- No preview deployment until Portal 1 acceptance.
+- No preview deployment until Portal 1 implementation, latest CI and security review pass; then deploy one preview for manual acceptance.
 - No merge to main.
 - No Academy database or deployment changes.
