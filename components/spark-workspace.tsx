@@ -48,7 +48,7 @@ export default function SparkWorkspace() {
   const [usageLoading, setUsageLoading] = useState(false);
   const [usageError, setUsageError] = useState("");
   const [usageRefreshKey, setUsageRefreshKey] = useState(0);
-  const [modelHub, setModelHub] = useState<Array<{id:string;name:string;provider:string;note:string;capabilities?:string[];contextWindow?:number;maxOutputTokens?:number;dataNotice?:string;priceStatus:"verified-zero"|"blocked";pricingVerifiedAt:string;inputPrice:number|string|null;outputPrice:number|string|null}>>([]);
+  const [modelHub, setModelHub] = useState<Array<{id:string;name:string;provider:string;note:string;capabilities?:string[];contextWindow?:number;maxOutputTokens?:number;dataNotice?:string;blockReason?:string;priceStatus:"verified-zero"|"blocked";pricingVerifiedAt:string;inputPrice:number|string|null;outputPrice:number|string|null}>>([]);
   const [modelHubLoading, setModelHubLoading] = useState(false);
   const [modelHubError, setModelHubError] = useState("");
   const [modelHubCheckedAt, setModelHubCheckedAt] = useState("");
@@ -517,6 +517,7 @@ export default function SparkWorkspace() {
                   <p className="hub-note">{model.note}</p>
                   {model.capabilities?.length ? <p className="hub-note">Capabilities: {model.capabilities.join(" · ")}</p> : null}
                   {model.dataNotice ? <p className="hub-note">{model.dataNotice}</p> : null}
+                   {model.blockReason ? <p className="hub-note">{model.blockReason}</p> : null}
                   <div className="hub-model-id">{model.id}</div>
                   <div className="hub-card-bottom"><span className="hub-price">{verified ? "Input: $0 · Output: $0" : "Price unavailable or not zero"}<br/>Context: {model.contextWindow?new Intl.NumberFormat().format(model.contextWindow):"—"} · Max output: {model.maxOutputTokens?new Intl.NumberFormat().format(model.maxOutputTokens):"—"}</span><button className="hub-use" disabled={!verified} onClick={() => {setSelectedModel(model.id);setActive("Workspace");setMobileNav(false);}}>Use in Workspace</button></div>
                 </div>
