@@ -17,7 +17,7 @@ Deno.serve(async(req:Request)=>{
  const db=createClient(url,secret,opts as Parameters<typeof createClient>[2]);
  let body:Record<string,unknown>;try{const raw=await req.text();if(raw.length>110000)return reply({error:"Request too large."},413);body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return reply({error:"Invalid request."},400)}catch{return reply({error:"Invalid JSON request."},400)}
  const action=typeof body.action==="string"?body.action:"";
- const freshAuthActions=["save_shared_knowledge_resource","set_shared_knowledge_resource_status","reply_support_ticket","set_support_ticket_status","review_verification_request","create_verification_download","update_moderation_report","add_moderation_internal_note","create_invitation","revoke_invitation","revoke_own_invitation","set_member_status","change_member_role","remove_member","list_audit","set_platform_controls","request_ownership_transfer","respond_ownership_transfer"];
+ const freshAuthActions=["save_shared_knowledge_resource","set_shared_knowledge_resource_status","reply_support_ticket","set_support_ticket_status","review_verification_request","create_verification_download","clear_verification_evidence","update_moderation_report","add_moderation_internal_note","create_invitation","revoke_invitation","revoke_own_invitation","set_member_status","change_member_role","remove_member","list_audit","set_platform_controls","request_ownership_transfer","respond_ownership_transfer"];
  const authTime=typeof claims.auth_time==="number"?claims.auth_time:0;
  if(freshAuthActions.includes(action)&&(!authTime||Date.now()/1000-authTime>1800))return reply({error:"Confirm your identity again through the private access page before this privileged operation."},401);
  try{
@@ -180,16 +180,31 @@ Deno.serve(async(req:Request)=>{
    if(re)throw re;if(!request)return reply({error:"Verification request not found."},404);
    const [{data:member,error:me},{data:evidence,error:ee},{data:events,error:ve}]=await Promise.all([
     db.from("workspace_members").select("member_uid,email,display_name,role,status").eq("workspace_key","spark-ai").eq("member_uid",request.owner_uid).maybeSingle(),
-    db.from("verification_evidence").select("id,evidence_type,original_filename,content_type,byte_size,created_at").eq("request_id",requestId).eq("owner_uid",request.owner_uid).order("created_at",{ascending:true}),
+    db.from("verification_evidence").select("id,evidence_type,original_filename,content_type,byte_size,scan_status,scanned_at,created_at").eq("request_id",requestId).eq("owner_uid",request.owner_uid).order("created_at",{ascending:true}),
     db.from("verification_events").select("event_type,actor_role,from_status,to_status,metadata,created_at").eq("request_id",requestId).eq("workspace_key","spark-ai").order("created_at",{ascending:true}).limit(100)
    ]);
    if(me)throw me;if(ee)throw ee;if(ve)throw ve;return reply({request,member,evidence:evidence??[],events:events??[]});
+  }
+  if(action==="clear_verification_evidence"){
+   if(!admin)return reply({error:"Only an active Administrator may clear verification evidence."},403);
+   const requestId=typeof body.requestId==="string"?body.requestId:"",evidenceId=typeof body.evidenceId==="string"?body.evidenceId:"";
+   if(!/^[0-9a-f-]{36}$/i.test(requestId)||!/^[0-9a-f-]{36}$/i.test(evidenceId)||body.attested!==true)return reply({error:"Confirm the manual scan attestation for this evidence file."},400);
+   const {data:evidence,error:ee}=await db.from("verification_evidence").select("id,owner_uid,scan_status").eq("id",evidenceId).eq("request_id",requestId).eq("workspace_key","spark-ai").maybeSingle();
+   if(ee)throw ee;if(!evidence)return reply({error:"Verification evidence not found."},404);
+   if(evidence.scan_status==="rejected")return reply({error:"This evidence file was rejected and cannot be cleared."},409);
+   if(evidence.scan_status==="cleared")return reply({cleared:true,alreadyCleared:true});
+   const now=new Date().toISOString();
+   const {data:updated,error}=await db.from("verification_evidence").update({scan_status:"cleared",scanned_by:uid,scanned_at:now,scan_method:"manual_external"}).eq("id",evidenceId).eq("request_id",requestId).eq("scan_status","quarantined").select("id,scan_status,scanned_at").single();
+   if(error)throw error;
+   const {error:logError}=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,target_uid:evidence.owner_uid,action:"verification_evidence_manual_scan_attested",metadata:{request_id:requestId,evidence_id:evidenceId,scan_method:"manual_external"}});
+   if(logError)throw logError;
+   return reply({cleared:true,evidence:updated});
   }
   if(action==="create_verification_download"){
    if(!admin)return reply({error:"Administrator verification-review access is required."},403);
    const requestId=typeof body.requestId==="string"?body.requestId:"",evidenceId=typeof body.evidenceId==="string"?body.evidenceId:"";
    if(!/^[0-9a-f-]{36}$/i.test(requestId)||!/^[0-9a-f-]{36}$/i.test(evidenceId))return reply({error:"Invalid evidence reference."},400);
-   const {data:evidence,error:ee}=await db.from("verification_evidence").select("id,object_path,owner_uid,original_filename").eq("id",evidenceId).eq("request_id",requestId).eq("workspace_key","spark-ai").maybeSingle();if(ee)throw ee;if(!evidence)return reply({error:"Verification evidence not found."},404);
+   const {data:evidence,error:ee}=await db.from("verification_evidence").select("id,object_path,owner_uid,original_filename,scan_status").eq("id",evidenceId).eq("request_id",requestId).eq("workspace_key","spark-ai").maybeSingle();if(ee)throw ee;if(!evidence)return reply({error:"Verification evidence not found."},404);if(evidence.scan_status==="rejected")return reply({error:"This evidence file was rejected and is unavailable."},409);
    const {data:signed,error}=await db.storage.from("spark-ai-verification-evidence").createSignedUrl(evidence.object_path,60,{download:evidence.original_filename});if(error)throw error;
    return reply({url:signed.signedUrl,expiresInSeconds:60});
   }
@@ -202,7 +217,8 @@ Deno.serve(async(req:Request)=>{
    const allowed:Record<string,string[]>={submitted:["in_review","needs_information","approved","rejected"],in_review:["needs_information","approved","rejected"]};
    if(!allowed[request.status]?.includes(status))return reply({error:"This verification request cannot transition from its current status."},409);
    if(status==="approved"){
-    const {data:evidence,error:ee}=await db.from("verification_evidence").select("evidence_type").eq("request_id",requestId).eq("owner_uid",request.owner_uid);if(ee)throw ee;
+    const {data:evidence,error:ee}=await db.from("verification_evidence").select("evidence_type,scan_status").eq("request_id",requestId).eq("owner_uid",request.owner_uid);if(ee)throw ee;
+    if((evidence??[]).some(x=>x.scan_status!=="cleared"))return reply({error:"Every evidence file must be downloaded, manually scanned with a trusted antivirus tool, and marked cleared before approval."},409);
     const types=new Set((evidence??[]).map(x=>x.evidence_type));
     const sufficient=request.verification_type==="identity"?types.has("government_id_front")&&types.has("selfie"):request.verification_type==="professional"?types.has("professional_certificate")||types.has("professional_license"):types.has("institution_registration")||types.has("institution_letter");
     if(!sufficient)return reply({error:"Required supporting evidence is missing for this verification category."},409);
