@@ -16,17 +16,23 @@ The Administrator Portal is implemented on `design/spark-ai-workspace`. This doc
 
 ## Account Verification
 
-### Foundation implemented (not yet a usable feature)
-- Identity, professional, and institutional verification request categories are represented in the private schema.
-- Applicant identity details and short application summary are stored separately from evidence files.
-- Evidence metadata supports government ID front/back, selfie, professional certificate/license, institution registration/letter, and other supporting evidence.
-- Evidence bucket is private, limited to PDF/JPEG/PNG and 15 MB per file.
-- Requests support submitted, in-review, needs-information, approved, rejected, and withdrawn states.
-- One active request per user and verification category is enforced by a partial unique index.
-- Status events record actor, role, transition, and bounded metadata; document contents are not copied into audit events.
-- Tables are in the private `spark_ai` schema, RLS-enabled, and direct `anon`/`authenticated` grants are revoked. Server-side service-role access is the intended pattern.
-- **Not yet implemented:** user submission UI/API, secure signed upload/download endpoints, admin review UI/API, notification flow, deletion/retention policy, and end-to-end tests. Do not expose this as available until those are complete.
+### Workflow implementation in code — not live yet
+- [x] Private schema for identity, professional, and institutional verification requests, evidence metadata, and status events.
+- [x] User Portal submission, request listing/detail, withdrawal, and additional-information response UI/API.
+- [x] Private signed-upload flow; server generates object paths and checks request ownership/category before issuing upload tokens.
+- [x] Uploaded file content is downloaded server-side and checked against PDF/JPEG/PNG magic signatures, extension, and 15 MB limit before evidence metadata is registered.
+- [x] Administrator queue, status filtering, request detail, evidence metadata, and short-lived signed evidence viewing links.
+- [x] Administrator review actions require recent authentication and support in-review, request-information, approve, and reject transitions.
+- [x] User-visible reviewer feedback and metadata-only verification event/audit records.
+- [x] User and administrator APIs enforce Firebase identity, owner scoping, and active Administrator membership server-side.
+- [ ] Define and enforce evidence retention/deletion, including orphaned upload cleanup, before enabling the workflow.
+- [ ] Add malware scanning or an explicit risk acceptance and upload quarantine policy before production use.
+- [ ] Add rate limits and abuse controls for request creation and upload-token issuance.
+- [ ] Add signed-download flow for applicants to retrieve their own submitted files, if required by final UX.
+- [ ] End-to-end tests for cross-user denial, category mismatch, forged MIME, oversized files, expired signed uploads, admin role denial, and status transitions.
+- [ ] Deploy updated Edge Functions only after CI and static security review; no preview deployment yet.
 
+The code is committed but not deployed. Do not present verification as available to users until retention, malware policy, rate limiting, tests, Edge Function deployment, and manual acceptance are complete.
 ## Acceptance checklist
 
 ### Access and identity
@@ -59,15 +65,15 @@ The Administrator Portal is implemented on `design/spark-ai-workspace`. This doc
 - [ ] No prompts, messages, document contents, or memory contents are included.
 - [ ] Empty usage data is rendered as zero without fabricated activity.
 
-### Account Verification acceptance (pending implementation)
-- [ ] Applicant can submit identity verification independently of professional/institutional verification.
+### Account Verification acceptance (implementation present; tests pending)
+- [ ] Applicant can submit identity verification independently of professional/institutional verification and see their own request history.
 - [ ] Applicant can upload only allowed evidence to their own request through a server-authorized flow.
 - [ ] Evidence cannot be listed, downloaded, or signed by another user or an unauthorized administrator.
 - [ ] Administrator can review only permitted verification fields/evidence and request additional information.
 - [ ] Only authorized administrator actions can approve/reject; every transition is recorded.
 - [ ] Applicant sees status and reviewer feedback without internal notes.
 - [ ] Retention/deletion rules are documented and enforced before production use.
-- [ ] MIME type, size, filename, content signature, rate limits, and malware scanning policy are addressed.
+- [ ] MIME type, size, filename, and content signature checks pass; rate limits and malware scanning/quarantine policy are implemented.
 
 ### Support Tickets
 - [ ] Standard/Premium user can submit a ticket with validated subject, category, and message.
