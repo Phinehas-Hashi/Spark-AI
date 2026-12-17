@@ -62,7 +62,7 @@ The code is committed but not deployed. Do not present verification or moderatio
 - [ ] Suspended administrators are denied access.
 - [ ] Only an active `admin` workspace membership can render this portal.
 - [ ] Recent identity authentication is required for privileged operations.
-- [ ] Signing out exits the portal and invalidates the current Firebase session.
+- [ ] Signing out exits the portal and clears the client session. Server-side Firebase ID-token revocation is not currently implemented; replay of a copied token may remain valid until token expiry. Treat immediate revocation as an open production security decision, not a passed acceptance test.
 
 ### Members
 - [ ] Directory displays only workspace identity fields needed for administration.
