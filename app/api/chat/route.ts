@@ -1,7 +1,7 @@
 import {streamText,gateway,type ModelMessage} from "ai";
 import {requireSparkUser,authErrorResponse} from "@/lib/spark-ai/auth";
 import {callSparkData} from "@/lib/supabase/server";
-import {DEFAULT_FREE_CHAT_MODEL} from "@/lib/spark-ai/models";
+import {DEFAULT_FREE_CHAT_MODEL,isFreeChatModel} from "@/lib/spark-ai/models";
 export const runtime="nodejs";export const maxDuration=60;
 async function verifyZeroListedPrice(model:string):Promise<boolean>{
  try{
@@ -20,7 +20,8 @@ export async function POST(request:Request){
  const conversationId=typeof body.conversationId==="string"?body.conversationId:"",incoming=Array.isArray(body.messages)?body.messages:[];
  if(!/^[0-9a-f-]{36}$/i.test(conversationId)||incoming.length===0||incoming.length>30)return Response.json({error:"Invalid conversation request."},{status:400});
  const requestBody=body as Record<string,unknown>;
- const model=DEFAULT_FREE_CHAT_MODEL;
+ const requestedModel=requestBody.model;
+ const model=isFreeChatModel(requestedModel)?requestedModel:DEFAULT_FREE_CHAT_MODEL;
  if(!await verifyZeroListedPrice(model))return Response.json({error:"This model is not currently verified as zero-priced. No provider request was made. Select another free model or try again later."},{status:503});
  const last=incoming[incoming.length-1] as {role?:unknown;parts?:unknown};
  const parts=Array.isArray(last?.parts)?last.parts.filter((p):p is {type:"text";text:string}=>!!p&&typeof p==="object"&&"type"in p&&p.type==="text"&&"text"in p&&typeof p.text==="string"):[];
@@ -29,7 +30,7 @@ export async function POST(request:Request){
  const authorization=request.headers.get("authorization");
  let reservationId:string|null=null;
  try{
-  const prepared=await callSparkData(authorization,{action:"prepare_chat",conversationId,message:userText,environmentEnabled:process.env.SPARK_AI_CHAT_ENABLED==="true"});
+  const prepared=await callSparkData(authorization,{action:"prepare_chat",conversationId,message:userText,model,environmentEnabled:process.env.SPARK_AI_CHAT_ENABLED==="true"});
   if(!prepared.ok)return Response.json(prepared.data,{status:prepared.status});
   reservationId=typeof prepared.data.reservationId==="string"?prepared.data.reservationId:null;
   if(!reservationId)return Response.json({error:"A usage reservation could not be created. Try again."},{status:503});
