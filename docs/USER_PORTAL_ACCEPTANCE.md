@@ -12,9 +12,10 @@ User navigation:
 3. AI Studio
 4. Knowledge Base
 5. AI Agents
-6. History
-7. Usage
-8. Settings
+6. Saved Items
+7. History
+8. Usage
+9. Settings
 
 ## Approved visual reference
 
@@ -131,6 +132,9 @@ The User Portal must match the previously approved charcoal, gold and violet wor
 - [ ] App Builder produces a brief without claiming to create or deploy files.
 - [ ] AI Studio workflow drafts save and version correctly.
 - [ ] Six agent starters open a new conversation with the correct prompt.
+- [ ] Assistant responses can be saved to the private Saved Items library.
+- [ ] Saved Items search, copy, rename, delete and source-conversation navigation work.
+- [ ] Saved Items are owner-scoped and capped at 100 per account.
 - [ ] User-owned agent drafts persist; execution remains disabled.
 - [ ] Knowledge Base upload, keyword search, source-grounded chat, download, deletion and retention work.
 - [ ] OCR remains off unless explicitly enabled.
