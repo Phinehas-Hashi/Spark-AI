@@ -513,13 +513,15 @@ export default function SparkWorkspace() {
                 <div className={`hub-art hub-art-${art}`} aria-hidden="true"><span className="hub-art-mark">{mark}</span><span className="hub-art-caption">{model.provider} · MODEL VISUAL</span></div>
                 <div className="hub-card-content">
                   <div className="hub-card-top"><div><h2>{model.name}</h2><span className="hub-provider">{model.provider}</span></div><span className={`hub-status ${verified ? "ok" : "blocked"}`}>{verified ? "ZERO PRICE VERIFIED" : "BLOCKED"}</span></div>
-                  <p className="hub-note">{model.note}. General text chat model in the current Spark AI allowlist.</p>
+                  <p className="hub-note">{model.note}</p>
+                  {model.capabilities?.length ? <p className="hub-note">Capabilities: {model.capabilities.join(" · ")}</p> : null}
+                  {model.dataNotice ? <p className="hub-note">{model.dataNotice}</p> : null}
                   <div className="hub-model-id">{model.id}</div>
-                  <div className="hub-card-bottom"><span className="hub-price">{verified ? "Input: $0 · Output: $0" : "Price unavailable or not zero"}<br/>Checked against live catalogue</span><button className="hub-use" disabled={!verified} onClick={() => {setSelectedModel(model.id);setActive("Workspace");setMobileNav(false);}}>Use in Workspace</button></div>
+                  <div className="hub-card-bottom"><span className="hub-price">{verified ? "Input: $0 · Output: $0" : "Price unavailable or not zero"}<br/>Context: {model.contextWindow?new Intl.NumberFormat().format(model.contextWindow):"—"} · Max output: {model.maxOutputTokens?new Intl.NumberFormat().format(model.maxOutputTokens):"—"}</span><button className="hub-use" disabled={!verified} onClick={() => {setSelectedModel(model.id);setActive("Workspace");setMobileNav(false);}}>Use in Workspace</button></div>
                 </div>
               </article>;
             })}</div> : !modelHubLoading && !modelHubError ? <div className="hub-empty">No models are selectable until live pricing verification succeeds. Refresh to retry.</div> : null}
-            <p className="hub-foot">Model descriptions are concise directory labels, not independent benchmark claims. Model access is still subject to account quotas and the workspace owner’s activation settings.</p>
+            <p className="hub-foot">Model descriptions are concise directory labels, not independent benchmark claims. Provider health is checked when a request is attempted; uptime is not guaranteed. Model access remains subject to account quotas and workspace activation settings.</p>
           </div>
         ) : active === "AI Studio" ? (
           <AIStudio chatAvailable={chatAvailable} onUsePrompt={value=>{setPrompt(value);setActive("Workspace");setMobileNav(false);}} />
