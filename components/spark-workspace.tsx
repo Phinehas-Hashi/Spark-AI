@@ -6,7 +6,6 @@ import { useSparkAuth } from "@/components/auth-provider";
 import SparkMark from "@/components/spark-mark";
 import AuthScreen from "@/components/auth-screen";
 import KnowledgeBase from "@/components/knowledge-base";
-import StudioBuilder from "@/components/studio-builder";
 import SettingsCenter, { defaultPersonalization } from "@/components/settings-center";
 import AIStudio from "@/components/ai-studio";
 import AIAgents from "@/components/ai-agents";
@@ -19,7 +18,7 @@ import {
   Activity, ArrowUp, Bot, BookOpen, BrainCircuit, ChevronRight,
   Code2, FileText, FolderOpen, Globe2, History, Layers3, Menu, MessageSquare,
   Paperclip, Plus, Send, Settings2, Sparkles, WandSparkles, LogOut, UserRound,
-  X, Zap
+  ShieldCheck, X, Zap
 } from "lucide-react";
 
 const navigation: Array<{label:string;icon:LucideIcon;section:string}> = [
@@ -381,9 +380,25 @@ export default function SparkWorkspace() {
 
         {active === "Workspace" ? (
           <div className="workspace-content">
+            <style jsx>{`
+              .workspace-layout{display:grid;grid-template-columns:minmax(0,1fr) 255px;gap:17px;align-items:start;width:100%}
+              .workspace-primary{min-width:0}
+              .workspace-side-panel{display:flex;flex-direction:column;gap:11px;position:sticky;top:18px;min-width:0}
+              .workspace-side-card{padding:15px;border:1px solid #302f37;border-radius:11px;background:linear-gradient(145deg,#191a22,#121319)}
+              .workspace-side-title{font-size:9px;font-weight:750;letter-spacing:1.3px;color:#a99b80;margin:0 0 12px}
+              .side-model{display:flex;align-items:center;gap:10px}.side-model-icon{width:34px;height:34px;display:grid;place-items:center;border:1px solid #665236;border-radius:9px;background:#d6ad6310;color:#e5c77f;flex:none}.side-model strong{display:block;font:650 11px Manrope,sans-serif;color:#eeeae1}.side-model small{display:block;font-size:9px;color:#9294a0;margin-top:4px}
+              .side-status{display:flex;align-items:center;gap:7px;margin-top:13px;padding:8px 9px;border-radius:7px;background:#101116;color:#b9b5ac;font-size:9px}.side-status-dot{width:6px;height:6px;border-radius:50%;background:#d6ad63;flex:none}.side-link{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid #2c2d35;background:transparent;color:#c7c4bc;text-align:left;font-size:10px}.side-link:first-of-type{border-top:0}
+              .side-usage{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid #2c2d35;color:#9c9aa2;font-size:10px}.side-usage strong{color:#eeeae1;font-weight:650}
+              .side-footnote{font-size:9px;color:#858794;line-height:1.65;margin:0}
+              @media(max-width:1050px){.workspace-layout{grid-template-columns:minmax(0,1fr) 225px;gap:12px}}
+              @media(max-width:850px){.workspace-layout{grid-template-columns:1fr}.workspace-side-panel{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-side-card:last-child{grid-column:1/-1}}
+              @media(max-width:560px){.workspace-content{padding:26px 16px 20px}.workspace-side-panel{grid-template-columns:1fr}.workspace-side-card:last-child{grid-column:auto}}
+            `}</style>
+            <div className="workspace-layout">
+             <section className="workspace-primary">
             <div className="welcome-row">
               <div className="eyebrow"><span className="eyebrow-line" /> YOUR INTELLIGENT WORKSPACE</div>
-              <div className="welcome-orb"><div className="orb-core"><Sparkles size={25} /></div><span className="orb-ring ring-one" /><span className="orb-ring ring-two" /></div>
+              <div className="welcome-orb"><div className="orb-core"><Bot size={25} /></div><span className="orb-ring ring-one" /><span className="orb-ring ring-two" /></div>
             </div>
             <div className="hero-copy">
               <h1>Think beyond<span>.</span></h1>
@@ -393,11 +408,11 @@ export default function SparkWorkspace() {
             <div className="model-row">
               <label className="model-select model-static" style={{display:"flex",alignItems:"center",gap:10}}>
                 <span className="model-symbol"><Sparkles size={14} /></span>
-                <span className="model-text"><small>FREE MODEL</small><strong><select aria-label="Choose free AI model" value={selectedModel} onChange={e=>setSelectedModel(e.target.value)} style={{maxWidth:220,background:"transparent",border:0,color:"inherit",font:"inherit",outline:"none"}}><option value="nvidia/nemotron-3.5-lightning-free">Nemotron 3.5 Lightning</option><option value="recursive/flint-v1.1">Flint v1.1</option><option value="reflection/beam-contributor">Beam 1.0 Contributor</option><option value="stealth/glyph-cluster">Glyph Cluster</option><option value="subquadratic/subq-savant-1.4">SubQ Savant 1.4</option></select></strong></span>
+                <span className="model-text"><small>SELECTED MODEL</small><strong><select aria-label="Choose free AI model" value={selectedModel} onChange={e=>setSelectedModel(e.target.value)} style={{maxWidth:220,background:"transparent",border:0,color:"inherit",font:"inherit",outline:"none"}}><option value="nvidia/nemotron-3.5-lightning-free">Nemotron 3.5 Lightning</option><option value="recursive/flint-v1.1">Flint v1.1</option><option value="reflection/beam-contributor">Beam 1.0 Contributor</option><option value="stealth/glyph-cluster">Glyph Cluster</option><option value="subquadratic/subq-savant-1.4">SubQ Savant 1.4</option></select></strong></span>
               </label>
               <span className="routing-note"><Zap size={13} /> Zero-listed-price models only</span>
             </div>
-            <p style={{margin:"-12px 0 18px",fontSize:10,lineHeight:1.6,color:"#9294a0"}}>The five catalogue models are currently listed at zero input and output price. Provider retention and training protections vary; do not submit sensitive or confidential information.</p>
+            <p style={{margin:"-12px 0 18px",fontSize:10,lineHeight:1.6,color:"#9294a0"}}>Models appear here only when live pricing and workspace policy allow them. Provider retention and training protections vary; do not submit sensitive or confidential information.</p>
             <div role="status" style={{padding:"10px 12px",margin:"0 0 12px",border:"1px solid #51452f",borderRadius:8,background:"#d6ad630b",color:"#d7bd84",fontSize:10,lineHeight:1.6}}>{chatStatusLoading?"Checking chat availability…":chatStatusMessage}</div>
             {useKnowledgeBaseContext&&<div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,padding:"9px 12px",margin:"0 0 10px",border:"1px solid #51452f",borderRadius:8,background:"#d6ad630b",color:"#e3c47f",fontSize:10}}><span><BookOpen size={13} style={{display:"inline",verticalAlign:"middle",marginRight:6}}/>Private Knowledge Base context is enabled for this conversation.</span><button onClick={()=>setUseKnowledgeBaseContext(false)} style={{border:"1px solid #51452f",borderRadius:6,padding:"5px 8px",background:"#17181f",color:"#d8c18d"}}>Turn off</button></div>}
             {workspaceError&&<div className="chat-error" role="alert">{workspaceError}</div>}
@@ -448,6 +463,33 @@ export default function SparkWorkspace() {
               </div>
             )}
             <div className="workspace-foot"><span><Zap size={13} /> {workspaceLoading ? "Loading workspace…" : "Private, authenticated workspace"}</span><span>SPARK AI <i>·</i> BUILD 0.3</span></div>
+             </section>
+             <aside className="workspace-side-panel">
+              <section className="workspace-side-card">
+               <p className="workspace-side-title">ACTIVE MODEL</p>
+               <div className="side-model"><span className="side-model-icon"><Sparkles size={16}/></span><span><strong>{FREE_CHAT_MODELS.find(model=>model.id===selectedModel)?.name||"Spark AI Model"}</strong><small>{FREE_CHAT_MODELS.find(model=>model.id===selectedModel)?.provider||"Approved catalogue"}</small></span></div>
+               <div className="side-status"><span className="side-status-dot"/>{chatAvailable?"Ready when chat is enabled for this workspace":"Chat paused · safeguards active"}</div>
+               <button className="side-link" onClick={()=>setActive("Model Hub")}>Explore all five models <ChevronRight size={13}/></button>
+              </section>
+              <section className="workspace-side-card">
+               <p className="workspace-side-title">YOUR USAGE</p>
+               <div className="side-usage"><span>Daily remaining</span><strong>{usageSummary?.remaining?.dailyRequests===null?"Unlimited":usageSummary?.remaining?.dailyRequests??"—"}</strong></div>
+               <div className="side-usage"><span>Monthly remaining</span><strong>{usageSummary?.remaining?.monthlyRequests===null?"Unlimited":usageSummary?.remaining?.monthlyRequests??"—"}</strong></div>
+               <button className="side-link" onClick={()=>setActive("Usage")}>View usage details <ChevronRight size={13}/></button>
+              </section>
+              <section className="workspace-side-card">
+               <p className="workspace-side-title">QUICK ACCESS</p>
+               <button className="side-link" onClick={()=>setActive("AI Studio")}>AI Studio <ChevronRight size={13}/></button>
+               <button className="side-link" onClick={()=>setActive("Knowledge Base")}>Knowledge Base <ChevronRight size={13}/></button>
+               <button className="side-link" onClick={()=>setActive("AI Agents")}>Specialist agents <ChevronRight size={13}/></button>
+              </section>
+              <section className="workspace-side-card">
+               <p className="workspace-side-title"><ShieldCheck size={11} style={{display:"inline",verticalAlign:"middle",marginRight:5}}/> PRIVACY & SAFETY</p>
+               <p className="side-footnote">Your conversations and files are account-scoped. Saved memory is opt-in. Current free model providers do not advertise complete no-retention and no-training guarantees.</p>
+               <button className="side-link" onClick={()=>setActive("Settings")}>Privacy controls <ChevronRight size={13}/></button>
+              </section>
+             </aside>
+            </div>
           </div>
         ) : active === "Model Hub" ? (
           <div className="model-hub-page">
