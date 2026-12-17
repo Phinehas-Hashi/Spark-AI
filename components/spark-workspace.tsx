@@ -15,7 +15,7 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import type { LucideIcon } from "lucide-react";
 import {
-  Activity, ArrowUp, Bot, BrainCircuit, ChevronRight, CircleHelp,
+  Activity, ArrowUp, Bot, BrainCircuit, ChevronRight,
   Code2, FileText, FolderOpen, Globe2, History, Layers3, Menu, MessageSquare,
   Paperclip, Plus, Send, Settings2, Sparkles, WandSparkles, LogOut, UserRound,
   X, Zap
@@ -347,7 +347,7 @@ export default function SparkWorkspace() {
           </div>
           <div className="top-actions">
             <div className="system-status"><span className="status-dot" /> Secure session</div>
-            <button className="icon-button help-button" aria-label="Help"><CircleHelp size={18} /></button>
+            
             <button className="top-avatar" title="Profile settings" onClick={() => setActive("Settings")}>{(accountLabel || "S").slice(0,1).toUpperCase()}</button>
           </div>
         </header>
