@@ -566,7 +566,7 @@ export default function SparkWorkspace() {
             <div className="usage-note">{usageLoading ? "Loading usage records…" : "Usage reporting reads private daily records. Daily and monthly limits are enforced before provider calls. Model availability and zero pricing can change; paid-model fallback is blocked."}</div>
           </div>
         ) : active === "Settings" ? (
-          <SettingsCenter onDefaultModelChange={setSelectedModel} userId={user.uid} userEmail={user.email || ""} onProfileNameChange={setProfileDisplayName} onPersonalizationChange={setPersonalization} onOpenHistory={()=>setActive("History")} onOpenKnowledgeBase={()=>setActive("Knowledge Base")} />
+          <SettingsCenter onDefaultModelChange={setSelectedModel} userId={user.uid} userEmail={user.email || ""} onProfileNameChange={setProfileDisplayName} onPersonalizationChange={setPersonalization} onOpenHistory={()=>setActive("History")} onOpenKnowledgeBase={()=>setActive("Knowledge Base")} onOpenModelHub={()=>setActive("Model Hub")} onOpenUsage={()=>setActive("Usage")} usageSummary={usageSummary} usageLoading={usageLoading} />
         ) : active === "History" ? (
           <div className="history-page">
             <style jsx>{`
