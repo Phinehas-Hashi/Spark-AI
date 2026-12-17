@@ -35,7 +35,7 @@ Each portal must have independent navigation, layout and server-enforced permiss
 - [x] Usage dashboard and per-model usage summary.
 - [x] User profile and AI preference settings.
 - [x] Model Hub with live zero-price checks and server-side database allowlisting.
-- [x] Five-model catalogue restored in code and policy migration.
+- [x] Five-model catalogue restored in code and Spark AI preview database policy.\n- [x] Owner-private Saved Items and user-memory tables applied to Spark AI preview.\n- [x] Founder and Administrator role rejection enforced in User Portal data and Knowledge Base services.
 - [x] Capability filters and manual model selection; automatic routing remains disabled.
 - [x] Workspace right-side model, usage, quick-access and privacy panel.
 - [ ] Compare every User Portal screen against the approved mockups at desktop and mobile widths.
@@ -82,7 +82,7 @@ Each portal must have independent navigation, layout and server-enforced permiss
 - [x] Memory and Knowledge Base context lengths included in server-side input quota estimates.
 - [ ] Verify memory settings and items persist after refresh.
 - [ ] Verify memory cannot cross user accounts and embedded instructions are not followed.
-- [ ] Verify profile, workspace name, default model and personalization save and reload.
+- [ ] Verify profile, workspace name, default model and personalization save and reload, including all supported preference values.
 - [ ] Verify notification preferences save and reload.
 
 ### Security and quotas
