@@ -223,6 +223,19 @@ Deno.serve(async (request: Request) => {
   } else {
     for (const intent of orphanUploads ?? []) {
       try {
+        const { data: registered, error: registeredError } = await client.from("verification_evidence")
+          .select("id")
+          .eq("object_path", intent.object_path)
+          .maybeSingle();
+        if (registeredError) throw registeredError;
+        if (registered) {
+          const { error: markConfirmedError } = await client.from("verification_upload_intents")
+            .update({ status: "confirmed", confirmed_at: now })
+            .eq("id", intent.id)
+            .eq("status", "issued");
+          if (markConfirmedError) throw markConfirmedError;
+          continue;
+        }
         const { error: storageError } = await client.storage
           .from("spark-ai-verification-evidence")
           .remove([intent.object_path]);
