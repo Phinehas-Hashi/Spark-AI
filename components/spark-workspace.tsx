@@ -91,6 +91,7 @@ export default function SparkWorkspace() {
   useEffect(() => {
     if (!user) { setPrivilegedCheckDone(false);setWorkspaceAccessError("");return; }
     let live = true;
+    setPrivilegedCheckDone(false);setWorkspaceAccessError("");
     async function checkPrivilegedRoute() {
       try {
         const token = await user!.getIdToken();
