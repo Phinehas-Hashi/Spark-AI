@@ -269,6 +269,33 @@ Deno.serve(async (request: Request) => {
     }
   }
 
+  const { data: expiredModerationReports, error: moderationQueryError } = await client
+    .from("moderation_reports")
+    .select("id")
+    .not("retention_expires_at", "is", null)
+    .lte("retention_expires_at", now)
+    .order("retention_expires_at", { ascending: true })
+    .limit(MAX_BATCH);
+  let moderationReportsDeleted = 0;
+  let moderationReportsFailed = 0;
+  if (moderationQueryError) {
+    console.error("Moderation retention query failed", moderationQueryError.message);
+    moderationReportsFailed += 1;
+  } else if ((expiredModerationReports ?? []).length) {
+    const ids = (expiredModerationReports ?? []).map((item) => item.id);
+    const { error: moderationDeleteError } = await client
+      .from("moderation_reports")
+      .delete()
+      .in("id", ids);
+    if (moderationDeleteError) {
+      console.error("Moderation report retention deletion failed", moderationDeleteError.message);
+      moderationReportsFailed += 1;
+    } else {
+      // Report events are deleted by the report foreign-key cascade.
+      moderationReportsDeleted = ids.length;
+    }
+  }
+
   return reply({
     scanned: expired?.length ?? 0,
     deleted,
@@ -279,6 +306,9 @@ Deno.serve(async (request: Request) => {
     verificationEvidenceDeleted,
     orphanUploadsExpired,
     verificationFailed,
+    moderationReportsDeleted,
+    moderationReportsFailed,
+    moderationHasMore: (expiredModerationReports?.length ?? 0) === MAX_BATCH,
     checkedAt: now,
   });
 });
