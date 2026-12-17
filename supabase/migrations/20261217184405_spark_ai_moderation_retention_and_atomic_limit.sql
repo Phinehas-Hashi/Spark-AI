@@ -38,10 +38,10 @@ begin
   end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_reporter_uid, 0));
   select count(*) into v_count
-  from spark_ai.moderation_reports
-  where workspace_key = 'spark-ai'
-    and reporter_uid = p_reporter_uid
-    and created_at >= now() - interval '24 hours';
+  from spark_ai.moderation_reports as r
+  where r.workspace_key = 'spark-ai'
+    and r.reporter_uid = p_reporter_uid
+    and r.created_at >= now() - interval '24 hours';
   if v_count >= 5 then
     raise exception using errcode = 'P0001', message = 'moderation_rate_limit';
   end if;
