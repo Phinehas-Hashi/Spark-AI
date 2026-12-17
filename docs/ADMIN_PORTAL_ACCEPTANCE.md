@@ -25,9 +25,9 @@ The Administrator Portal is implemented on `design/spark-ai-workspace`. This doc
 - [x] Administrator review actions require recent authentication and support in-review, request-information, approve, and reject transitions.
 - [x] User-visible reviewer feedback and metadata-only verification event/audit records.
 - [x] User and administrator APIs enforce Firebase identity, owner scoping, and active Administrator membership server-side.
-- [ ] Define and enforce evidence retention/deletion, including orphaned upload cleanup, before enabling the workflow.
-- [ ] Add malware scanning or an explicit risk acceptance and upload quarantine policy before production use.
-- [ ] Add rate limits and abuse controls for request creation and upload-token issuance.
+- [x] Evidence retention is scheduled for deletion 90 days after approval, rejection, or withdrawal; the existing daily retention worker removes evidence objects and metadata and records outcomes.\n- [x] Unconfirmed signed uploads are removed after 24 hours by the same daily worker; upload intent records are private and service-role-only.
+- [ ] Implement malware scanning or document an explicit risk acceptance and upload quarantine policy before production use.
+- [x] Rate limits: up to three requests per user per 24 hours, five signed upload links per user per hour, and eight evidence files per request.
 - [ ] Add signed-download flow for applicants to retrieve their own submitted files, if required by final UX.
 - [ ] End-to-end tests for cross-user denial, category mismatch, forged MIME, oversized files, expired signed uploads, admin role denial, and status transitions.
 - [ ] Deploy updated Edge Functions only after CI and static security review; no preview deployment yet.
