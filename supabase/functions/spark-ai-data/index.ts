@@ -25,7 +25,7 @@ Deno.serve(async(request:Request)=>{
  if(secret.startsWith("sb_secret_"))clientOptions.global={headers:{Authorization:""}};
  const db=createClient(url,secret,clientOptions as Parameters<typeof createClient>[2]);
  const action=typeof body.action==="string"?body.action:"";
- const userPortalActions=new Set(["get_settings","save_settings","save_preferences","list_conversations","create_conversation","get_conversation","archive_conversation","delete_conversation","restore_conversation","rename_conversation","list_saved_items","save_saved_item","update_saved_item","delete_saved_item","get_user_memory","set_user_memory_enabled","save_user_memory","delete_user_memory","clear_user_memory","get_model_policy","get_chat_status","prepare_chat","complete_chat","release_chat","save_assistant","list_workflows","save_workflow","list_workflow_versions","list_agents","save_agent"]);
+ const userPortalActions=new Set(["list_support_tickets","get_support_ticket","create_support_ticket","reply_support_ticket","get_settings","save_settings","save_preferences","list_conversations","create_conversation","get_conversation","archive_conversation","delete_conversation","restore_conversation","rename_conversation","list_saved_items","save_saved_item","update_saved_item","delete_saved_item","get_user_memory","set_user_memory_enabled","save_user_memory","delete_user_memory","clear_user_memory","get_model_policy","get_chat_status","prepare_chat","complete_chat","release_chat","save_assistant","list_workflows","save_workflow","list_workflow_versions","list_agents","save_agent"]);
  if(userPortalActions.has(action)){
   const {data:portalMember,error:portalMemberError}=await db.from("workspace_members").select("role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();
   if(portalMemberError)return reply({error:"User Portal membership could not be verified."},503);
@@ -429,6 +429,35 @@ Deno.serve(async(request:Request)=>{
    return reply({run,results:data??[],cases});
   }
 
+  if(action==="list_support_tickets"){
+   const {data,error}=await db.from("support_tickets").select("id,subject,category,status,created_at,updated_at,last_message_at").eq("workspace_key","spark-ai").eq("owner_uid",uid).order("updated_at",{ascending:false}).limit(50);
+   if(error)throw error;return reply({tickets:data??[]});
+  }
+  if(action==="get_support_ticket"){
+   const ticketId=typeof body.ticketId==="string"?body.ticketId:"";if(!/^[0-9a-f-]{36}$/i.test(ticketId))return reply({error:"Invalid support ticket."},400);
+   const {data:ticket,error:te}=await db.from("support_tickets").select("id,subject,category,status,created_at,updated_at,last_message_at").eq("id",ticketId).eq("workspace_key","spark-ai").eq("owner_uid",uid).maybeSingle();
+   if(te)throw te;if(!ticket)return reply({error:"Support ticket not found."},404);
+   const {data:messages,error}=await db.from("support_ticket_messages").select("id,author_role,body,created_at").eq("ticket_id",ticketId).eq("owner_uid",uid).eq("is_internal",false).order("created_at",{ascending:true}).limit(100);
+   if(error)throw error;return reply({ticket,messages:messages??[]});
+  }
+  if(action==="create_support_ticket"){
+   const subject=typeof body.subject==="string"?body.subject.trim():"",category=typeof body.category==="string"?body.category:"other",message=typeof body.message==="string"?body.message.trim():"";
+   if(subject.length<4||subject.length>140||message.length<1||message.length>10000||!["account","billing","technical","knowledge_base","other"].includes(category))return reply({error:"Provide a subject (4–140 characters), a valid category, and a message (up to 10,000 characters)."},400);
+   const {data:ticket,error:te}=await db.from("support_tickets").insert({workspace_key:"spark-ai",owner_uid:uid,subject,category}).select("id,subject,category,status,created_at,updated_at,last_message_at").single();
+   if(te)throw te;
+   const {error:me}=await db.from("support_ticket_messages").insert({ticket_id:ticket.id,owner_uid:uid,author_uid:uid,author_role:"member",body:message,is_internal:false});
+   if(me){await db.from("support_tickets").delete().eq("id",ticket.id).eq("owner_uid",uid);throw me;}
+   return reply({ticket},201);
+  }
+  if(action==="reply_support_ticket"){
+   const ticketId=typeof body.ticketId==="string"?body.ticketId:"",message=typeof body.message==="string"?body.message.trim():"";
+   if(!/^[0-9a-f-]{36}$/i.test(ticketId)||message.length<1||message.length>10000)return reply({error:"Provide a valid ticket and message (up to 10,000 characters)."},400);
+   const {data:ticket,error:te}=await db.from("support_tickets").select("id,status").eq("id",ticketId).eq("workspace_key","spark-ai").eq("owner_uid",uid).maybeSingle();
+   if(te)throw te;if(!ticket)return reply({error:"Support ticket not found."},404);if(ticket.status==="closed")return reply({error:"This ticket is closed. Create a new ticket if you still need help."},409);
+   const {error:me}=await db.from("support_ticket_messages").insert({ticket_id:ticketId,owner_uid:uid,author_uid:uid,author_role:"member",body:message,is_internal:false});if(me)throw me;
+   const {data:updated,error}=await db.from("support_tickets").update({status:"open",updated_at:new Date().toISOString(),last_message_at:new Date().toISOString()}).eq("id",ticketId).eq("owner_uid",uid).select("id,status,updated_at,last_message_at").single();
+   if(error)throw error;return reply({ticket:updated});
+  }
   return reply({error:"Unknown data operation."},400);
  }catch(error){console.error("Spark AI data operation failed",error instanceof Error?error.message:"unknown");return reply({error:"Spark AI data operation failed."},500)}
 });
