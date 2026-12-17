@@ -7,6 +7,12 @@ import {Activity,Bot,Save,ShieldCheck,Workflow} from "lucide-react";
 type WorkflowRecord={id:string;name:string;description:string;version:number;status:string;definition:Record<string,unknown>;updated_at:string};
 type AgentRecord={id:string;name:string;description:string;instructions:string;workflow_id:string|null;status:string};
 type WorkflowVersion={id:string;workflow_id:string;version:number;name:string;description:string;definition:Record<string,unknown>;created_at:string};
+const agentTemplates=[
+ {name:"Research Assistant",description:"Organises research questions, evidence and concise findings.",instructions:"You are a research assistant. Clarify the question, distinguish facts from assumptions, organise evidence, state uncertainty, and provide a concise structured brief."},
+ {name:"Writing Editor",description:"Helps draft, revise and improve written work.",instructions:"You are a writing editor. Preserve the author's intent, improve clarity and structure, flag unsupported claims, and return polished drafts with a concise explanation of important edits."},
+ {name:"Coding Reviewer",description:"Reviews code for correctness, maintainability and security.",instructions:"You are a careful code reviewer. Identify correctness, security, performance and maintainability issues. Explain impact, prioritise findings, and propose focused fixes. Never claim tests passed unless they were run."},
+ {name:"Knowledge Assistant",description:"Answers from the user's saved knowledge sources.",instructions:"You are a knowledge assistant. Prefer the user's explicitly supplied source material, distinguish source facts from general knowledge, cite document sections when available, and say when the knowledge base does not contain an answer."}
+];
 type Props={mode:"studio"|"agents"};
 
 export default function StudioBuilder({mode}:Props){
@@ -113,13 +119,17 @@ export default function StudioBuilder({mode}:Props){
    .studio-policy svg{flex:none;color:var(--gold);margin-top:1px}
    .studio-error{padding:10px 12px;margin-bottom:13px;border:1px solid #754b4b;border-radius:8px;background:#241819;color:#e7b4b4;font-size:10px;line-height:1.6}
    .studio-notice{padding:10px 12px;margin-bottom:13px;border:1px solid #4d654f;border-radius:8px;background:#17221a;color:#a7d1af;font-size:10px}
-   .studio-version-panel{margin-top:18px;padding-top:16px;border-top:1px solid #302f37}.studio-version-panel h2{font:650 13px Manrope,sans-serif;margin:0 0 6px}.studio-version-panel>p{font-size:9px;color:#9294a0;line-height:1.6;margin:0 0 12px}.studio-status{font-size:8px;letter-spacing:.7px;color:#d9bd7b;border:1px solid #5b5039;background:#d6ad6310;border-radius:20px;padding:4px 7px}
+   .agent-template-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 16px}.agent-template{padding:11px;border:1px solid #34333c;border-radius:8px;background:#14151b;text-align:left;color:#e6e1d8}.agent-template strong{display:block;font-size:10px;margin-bottom:4px}.agent-template small{display:block;font-size:9px;line-height:1.5;color:#9294a0}.agent-template:hover{border-color:#8a7047}@media(max-width:760px){.agent-template-grid{grid-template-columns:1fr}}\n   .studio-version-panel{margin-top:18px;padding-top:16px;border-top:1px solid #302f37}.studio-version-panel h2{font:650 13px Manrope,sans-serif;margin:0 0 6px}.studio-version-panel>p{font-size:9px;color:#9294a0;line-height:1.6;margin:0 0 12px}.studio-status{font-size:8px;letter-spacing:.7px;color:#d9bd7b;border:1px solid #5b5039;background:#d6ad6310;border-radius:20px;padding:4px 7px}
    @media(max-width:850px){.studio-grid{grid-template-columns:1fr}}
    @media(max-width:760px){.studio-page{padding:30px 18px 22px}.studio-head{align-items:flex-start}.studio-head p{max-width:260px}.studio-refresh{padding:9px}.studio-panel{padding:15px}}
   `}</style>
   <div className="studio-head"><div><div className="eyebrow"><span className="eyebrow-line"/> {isStudio?"PROMPT DESIGN & WORKFLOW BUILDER":"AGENT CONFIGURATION"}</div><h1>{isStudio?"AI Studio":"AI Agents"}<span>.</span></h1><p>{isStudio?"Design reusable prompts and structured workflows. Saved items remain private drafts until you publish them.":"Create private agent profiles and attach a workflow. Agents are not executable in this milestone slice."}</p></div><button className="studio-refresh" onClick={()=>void refresh()} disabled={loading}><Activity size={14}/>{loading?"Loading…":"Refresh"}</button></div>
   <div className="studio-policy"><ShieldCheck size={16}/><span><strong>Execution safety is active.</strong> Draft creation only. No tool can run, connect to an external account, access secrets, or execute generated code from this screen. Consequential actions will require explicit scopes and human approval.</span></div>
   {error&&<div className="studio-error" role="alert">{error}</div>}{notice&&<div className="studio-notice" role="status">{notice}</div>}
+  {!isStudio&&<section className="studio-panel" style={{marginBottom:15}}>
+   <h2>Start with an agent template</h2><p>Choose a starting role, then customise its instructions before saving your private draft.</p>
+   <div className="agent-template-grid">{agentTemplates.map(template=><button className="agent-template" key={template.name} onClick={()=>{setEditingId("");setName(template.name);setDescription(template.description);setInstructions(template.instructions);setWorkflowId("");setNotice("Template loaded. Review the instructions and save your agent draft.");setError("");}}><strong>{template.name}</strong><small>{template.description}</small></button>)}</div>
+  </section>}
   <div className="studio-grid">
    <section className="studio-panel">
     <h2>{isStudio?(editingId?"Edit workflow draft":"Create a workflow"):(editingId?"Edit agent draft":"Create an agent")}</h2>
