@@ -1,7 +1,7 @@
 import {streamText,gateway,type ModelMessage} from "ai";
 import {requireSparkUser,authErrorResponse} from "@/lib/spark-ai/auth";
 import {callSparkData} from "@/lib/supabase/server";
-import {DEFAULT_FREE_CHAT_MODEL,isFreeChatModel} from "@/lib/spark-ai/models";
+import {DEFAULT_FREE_CHAT_MODEL} from "@/lib/spark-ai/models";
 export const runtime="nodejs";export const maxDuration=60;
 async function verifyZeroListedPrice(model:string):Promise<boolean>{
  try{

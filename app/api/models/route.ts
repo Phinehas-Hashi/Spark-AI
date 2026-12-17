@@ -12,7 +12,7 @@ export async function GET(request:Request){
    const verified=!!pricing&&Number(pricing.input)===0&&Number(pricing.output)===0&&(pricing as {varies_by_provider?:boolean}).varies_by_provider!==true;
    return {...model,priceStatus:verified?"verified-zero":"blocked",pricingVerifiedAt:new Date().toISOString(),inputPrice:pricing?.input??null,outputPrice:pricing?.output??null};
   });
-  return Response.json({models,defaultModel:DEFAULT_FREE_CHAT_MODEL,pricingPolicy:"zero-listed-price-only",catalogueCheckedAt:new Date().toISOString(),providerNotice:"Provider retention and training policies vary. Zero data retention is not guaranteed. Avoid submitting passwords, payment credentials, personal records or sensitive account information."},{headers:{"Cache-Control":"private,no-store"}});
+  return Response.json({models,defaultModel:DEFAULT_FREE_CHAT_MODEL,pricingPolicy:"zero-listed-price-only",catalogueCheckedAt:new Date().toISOString(),providerNotice:"PREVIEW TESTING ONLY. This NVIDIA free endpoint is a trial service and may log prompts and outputs for provider improvement. Do not submit passwords, payment credentials, personal records, confidential business information or other sensitive data. Not approved for production use."},{headers:{"Cache-Control":"private,no-store"}});
  }catch(e){
   if(e instanceof Error&&e.message.includes("AI Gateway"))return Response.json({error:"Live model pricing could not be verified. All models are blocked until the catalogue is available."},{status:503,headers:{"Cache-Control":"private,no-store"}});
   return authErrorResponse(e);

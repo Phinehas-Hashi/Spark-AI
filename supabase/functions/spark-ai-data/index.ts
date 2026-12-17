@@ -83,7 +83,7 @@ Deno.serve(async(request:Request)=>{
   if(action==="save_settings"){
    const workspaceName=typeof body.workspaceName==="string"?body.workspaceName.trim():"";
    const defaultModel=typeof body.defaultModel==="string"?body.defaultModel:"";
-   const allowedModels=["nvidia/nemotron-3.5-lightning-free","recursive/flint-v1.1","reflection/beam-contributor","stealth/glyph-cluster","subquadratic/subq-savant-1.4"];
+   const allowedModels=["nvidia/nemotron-3.5-lightning-free"];
    if(!workspaceName||workspaceName.length>80)return reply({error:"Workspace name must contain 1–80 characters."},400);
    if(!allowedModels.includes(defaultModel))return reply({error:"Select a supported free model."},400);
    const incoming=body.notifications&&typeof body.notifications==="object"&&!Array.isArray(body.notifications)?body.notifications as Record<string,unknown>:{};
@@ -119,10 +119,13 @@ Deno.serve(async(request:Request)=>{
    ]);
    if(error)throw error;if(entitlementError)throw entitlementError;
    const rows=data??[],sum=(items:typeof rows)=>items.reduce((a,r)=>({requests:a.requests+Number(r.request_count||0),inputTokens:a.inputTokens+Number(r.input_tokens||0),outputTokens:a.outputTokens+Number(r.output_tokens||0)}),{requests:0,inputTokens:0,outputTokens:0});
-   const plan=entitlement?.plan==="premium"?"premium":"free",limits=plan==="premium"?{dailyRequests:30,monthlyRequests:500,maxInputTokens:8000,maxOutputTokens:1500}:{dailyRequests:5,monthlyRequests:50,maxInputTokens:4000,maxOutputTokens:768};
+   const {data:membership,error:membershipError}=await db.from("workspace_members").select("role").eq("workspace_key","spark-ai").eq("member_uid",uid).eq("status","active").maybeSingle();
+   if(membershipError)throw membershipError;
+   const role=membership?.role==="founder"?"founder":membership?.role==="admin"?"admin":entitlement?.plan==="premium"?"premium":"free";
+   const plan=role,limits=role==="founder"?{dailyRequests:null,monthlyRequests:null,maxInputTokens:8000,maxOutputTokens:1500}:role==="admin"?{dailyRequests:100,monthlyRequests:2000,maxInputTokens:8000,maxOutputTokens:1500}:role==="premium"?{dailyRequests:100,monthlyRequests:3000,maxInputTokens:8000,maxOutputTokens:1500}:{dailyRequests:10,monthlyRequests:200,maxInputTokens:4000,maxOutputTokens:768};
    const monthUsage=sum(rows.filter(r=>r.usage_date>=monthStart));
    const todayUsage=sum(rows.filter(r=>r.usage_date===today));
-   return reply({plan,aiEnabled:entitlement?.ai_enabled??true,today:todayUsage,last30Days:sum(rows),month:monthUsage,limits,remaining:{dailyRequests:Math.max(0,limits.dailyRequests-todayUsage.requests),monthlyRequests:Math.max(0,limits.monthlyRequests-monthUsage.requests)}});
+   return reply({plan,aiEnabled:entitlement?.ai_enabled??true,today:todayUsage,last30Days:sum(rows),month:monthUsage,limits,remaining:{dailyRequests:limits.dailyRequests===null?null:Math.max(0,limits.dailyRequests-todayUsage.requests),monthlyRequests:limits.monthlyRequests===null?null:Math.max(0,limits.monthlyRequests-monthUsage.requests)}});
   }
   if(action==="list_conversations"){const {data,error}=await db.from("conversations").select("id,title,status,created_at,updated_at,last_message_at").eq("owner_uid",uid).eq("status","active").order("last_message_at",{ascending:false}).limit(50);if(error)throw error;return reply({conversations:data??[]})}
   if(action==="create_conversation"){const title=typeof body.title==="string"?body.title.trim().slice(0,120):"New conversation";const {data,error}=await db.from("conversations").insert({owner_uid:uid,title:title||"New conversation"}).select("id,title,status,created_at,updated_at,last_message_at").single();if(error)throw error;return reply({conversation:data},201)}
