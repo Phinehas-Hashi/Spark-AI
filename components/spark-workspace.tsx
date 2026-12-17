@@ -111,8 +111,8 @@ export default function SparkWorkspace() {
   useEffect(() => {
     let active = true;
     async function initializeWorkspace() {
-      if (!user) { setConversationId(null); setWorkspaceLoading(false); return; }
-      setWorkspaceLoading(true);
+      if (!user) { setConversationId(null); setMessages([]); setWorkspaceError(""); setWorkspaceLoading(false); return; }
+      setWorkspaceLoading(true);setWorkspaceError("");
       try {
         const token = await user.getIdToken();
         const response = await fetch("/api/conversations", { headers: { Authorization: `Bearer ${token}` } });
@@ -121,7 +121,7 @@ export default function SparkWorkspace() {
         const savedConversations = Array.isArray(data.conversations) ? data.conversations : [];
         if (!active) return;
         setConversations(savedConversations);
-        const conversation = savedConversations[0];
+        let conversation = savedConversations[0];
         if (!conversation) {
           const createdResponse=await fetch("/api/conversations",{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({title:"New conversation"})});
           const createdData=await createdResponse.json();
@@ -139,6 +139,7 @@ export default function SparkWorkspace() {
           })));
         }
       } catch (e) {
+        setWorkspaceError(e instanceof Error ? e.message : "Could not load your Spark AI workspace.");
         console.error("Spark AI workspace initialization failed", e);
       } finally {
         if (active) setWorkspaceLoading(false);
