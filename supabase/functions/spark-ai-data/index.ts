@@ -198,6 +198,7 @@ Deno.serve(async(request:Request)=>{
    if(!/^[0-9a-f-]{36}$/i.test(id)||!message||message.length>12000)return reply({error:"Provide a valid conversation and a message of up to 12,000 characters."},400);
    const {data:conversation,error:ce}=await db.from("conversations").select("id,title").eq("id",id).eq("owner_uid",uid).eq("status","active").maybeSingle();
    if(ce)throw ce;if(!conversation)return reply({error:"Conversation not found."},404);
+   if(body.portal==="user"){const {data:portalMembership,error:portalMembershipError}=await db.from("workspace_members").select("role").eq("workspace_key","spark-ai").eq("member_uid",uid).eq("status","active").maybeSingle();if(portalMembershipError)throw portalMembershipError;if(portalMembership?.role==="founder"||portalMembership?.role==="admin")return reply({error:"This account must use its separate private portal. User Portal chat is restricted to Standard and Premium accounts."},403);}
    const {data:history,error:he}=await db.from("messages").select("role,content").eq("conversation_id",id).eq("owner_uid",uid).order("created_at",{ascending:false}).limit(20);
    if(he)throw he;
    const historyRows=(history??[]).reverse(),contextCharacters=Number.isFinite(body.contextCharacters)?Math.min(20000,Math.max(0,Math.floor(Number(body.contextCharacters)))):0,estimated=Math.ceil((message.length+historyRows.reduce((n,r)=>n+r.content.length,0)+contextCharacters+260)/4);
