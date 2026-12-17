@@ -7,36 +7,26 @@ import SparkMark from "@/components/spark-mark";
 import AuthScreen from "@/components/auth-screen";
 import KnowledgeBase from "@/components/knowledge-base";
 import StudioBuilder from "@/components/studio-builder";
-import ToolRegistry from "@/components/tool-registry";
-import ExecutionCenter from "@/components/execution-center";
-import SecurityLab from "@/components/security-lab";
 import SettingsCenter, { defaultPersonalization } from "@/components/settings-center";
-import AdminCenter from "@/components/admin-center";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import type { LucideIcon } from "lucide-react";
 import {
-  Activity, ArrowUp, AudioLines, Bot, BrainCircuit, ChevronRight, CircleHelp, ClipboardCheck, ShieldCheck,
-  Code2, CheckCircle2, FileText, FolderOpen, Globe2, History, Layers3, Menu, MessageSquare,
+  Activity, ArrowUp, AudioLines, Bot, BrainCircuit, ChevronRight, CircleHelp,
+  Code2, FileText, FolderOpen, Globe2, History, Layers3, Menu, MessageSquare,
   Paperclip, Plus, Send, Settings2, Sparkles, WandSparkles, LogOut, UserRound,
   X, Zap
 } from "lucide-react";
 
-const navigation: Array<{label:string;icon:LucideIcon;section:string;privileged?:boolean}> = [
+const navigation: Array<{label:string;icon:LucideIcon;section:string}> = [
   { label: "Workspace", icon: MessageSquare, section: "MAIN" },
   { label: "Model Hub", icon: Layers3, section: "MAIN" },
   { label: "AI Studio", icon: WandSparkles, section: "MAIN" },
   { label: "Knowledge Base", icon: FolderOpen, section: "WORKSPACE" },
   { label: "AI Agents", icon: Bot, section: "WORKSPACE" },
-  { label: "Tool Registry", icon: ShieldCheck, section: "GOVERNANCE", privileged: true },
-  { label: "Approvals", icon: ClipboardCheck, section: "GOVERNANCE", privileged: true },
-  { label: "Execution History", icon: Activity, section: "GOVERNANCE", privileged: true },
-  { label: "Evaluations", icon: CheckCircle2, section: "GOVERNANCE", privileged: true },
-  { label: "Sandbox & Security", icon: ShieldCheck, section: "GOVERNANCE", privileged: true },
   { label: "History", icon: History, section: "WORKSPACE" },
   { label: "Usage", icon: Activity, section: "MANAGE" },
-  { label: "Settings", icon: Settings2, section: "MANAGE" },
-  { label: "Administration", icon: ShieldCheck, section: "ADMIN", privileged: true }
+  { label: "Settings", icon: Settings2, section: "MANAGE" }
 ];
 
 const prompts = [
@@ -48,7 +38,6 @@ const prompts = [
 
 export default function SparkWorkspace() {
   const [active, setActive] = useState("Workspace");
-  const [workspaceRole, setWorkspaceRole] = useState<"founder"|"admin"|"member">("member");
   const [selectedModel, setSelectedModel] = useState("nvidia/nemotron-3.5-lightning-free");
   const [profileDisplayName, setProfileDisplayName] = useState("");
   const [personalization, setPersonalization] = useState(defaultPersonalization);
@@ -91,7 +80,6 @@ export default function SparkWorkspace() {
         if (response.ok) {
           const data = await response.json();
           const role = data.member?.role;
-          if (role === "founder" || role === "admin" || role === "member") setWorkspaceRole(role);
           if ((role === "founder" || role === "admin") && marker !== "verified") {
             router.replace("/private-access");
             return;
@@ -268,8 +256,8 @@ export default function SparkWorkspace() {
         </button>
 
         <div className="nav-scroll">
-          {["MAIN", "WORKSPACE", "GOVERNANCE", "MANAGE", "ADMIN"].map(section => {
-            const visibleItems = navigation.filter(item => item.section === section && (!item.privileged || workspaceRole === "founder" || workspaceRole === "admin"));
+          {["MAIN", "WORKSPACE", "MANAGE"].map(section => {
+            const visibleItems = navigation.filter(item => item.section === section);
             if (visibleItems.length === 0) return null;
             return <div className="nav-group" key={section}>
               <p className="nav-label">{section}</p>
@@ -460,16 +448,6 @@ export default function SparkWorkspace() {
           <StudioBuilder mode="studio" />
         ) : active === "AI Agents" ? (
           <StudioBuilder mode="agents" />
-        ) : active === "Tool Registry" ? (
-          <ToolRegistry mode="tools" />
-        ) : active === "Approvals" ? (
-          <ToolRegistry mode="approvals" />
-        ) : active === "Execution History" ? (
-          <ExecutionCenter mode="history" />
-        ) : active === "Evaluations" ? (
-          <ExecutionCenter mode="evaluations" />
-        ) : active === "Sandbox & Security" ? (
-          <SecurityLab />
         ) : active === "Knowledge Base" ? (
           <KnowledgeBase />
         ) : active === "Usage" ? (
@@ -505,8 +483,6 @@ export default function SparkWorkspace() {
           </div>
         ) : active === "Settings" ? (
           <SettingsCenter onDefaultModelChange={setSelectedModel} userId={user.uid} userEmail={user.email || ""} onProfileNameChange={setProfileDisplayName} onPersonalizationChange={setPersonalization} />
-        ) : active === "Administration" ? (
-          <AdminCenter />
         ) : active === "History" ? (
           <div className="history-page">
             <style jsx>{`
