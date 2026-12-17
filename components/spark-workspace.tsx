@@ -248,7 +248,7 @@ export default function SparkWorkspace() {
   const archiveConversation = async (id:string) => {
     if(!user)return;setHistoryError("");
     try{
-      const token=await user.getIdToken(),response=await fetch(`/api/conversations/${id}`,{method:"DELETE",headers:{Authorization:`Bearer ${token}`});
+      const token=await user.getIdToken(),response=await fetch(`/api/conversations/${id}`,{method:"DELETE",headers:{Authorization:`Bearer ${token}`}});
       const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not archive this conversation.");
       if(conversationId===id){setConversationId(null);setMessages([]);}
       await refreshHistory();
