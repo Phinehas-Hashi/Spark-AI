@@ -139,6 +139,35 @@ Deno.serve(async(request:Request)=>{
   if(action==="delete_conversation"){const id=typeof body.conversationId==="string"?body.conversationId:"";if(!/^[0-9a-f-]{36}$/i.test(id))return reply({error:"Invalid conversation."},400);const {data,error}=await db.rpc("delete_conversation_for_owner",{p_owner_uid:uid,p_conversation_id:id});if(error)throw error;if(data!==true)return reply({error:"Conversation not found."},404);return reply({deleted:true})}
   if(action==="restore_conversation"){const id=typeof body.conversationId==="string"?body.conversationId:"";if(!/^[0-9a-f-]{36}$/i.test(id))return reply({error:"Invalid conversation."},400);const {data,error}=await db.from("conversations").update({status:"active",updated_at:new Date().toISOString()}).eq("id",id).eq("owner_uid",uid).eq("status","archived").select("id,title,status,updated_at,last_message_at").maybeSingle();if(error)throw error;if(!data)return reply({error:"Archived conversation not found."},404);return reply({conversation:data,restored:true})}
   if(action==="rename_conversation"){const id=typeof body.conversationId==="string"?body.conversationId:"",title=typeof body.title==="string"?body.title.trim().slice(0,120):"";if(!/^[0-9a-f-]{36}$/i.test(id)||!title)return reply({error:"Provide a valid conversation and a title."},400);const {data,error}=await db.from("conversations").update({title,updated_at:new Date().toISOString()}).eq("id",id).eq("owner_uid",uid).in("status",["active","archived"]).select("id,title,status,updated_at,last_message_at").maybeSingle();if(error)throw error;if(!data)return reply({error:"Conversation not found."},404);return reply({conversation:data})}
+  if(action==="list_saved_items"){
+   const {data,error}=await db.from("saved_items").select("id,title,content,conversation_id,model,created_at,updated_at").eq("owner_uid",uid).order("created_at",{ascending:false}).limit(100);
+   if(error)throw error;return reply({items:data??[],maxItems:100});
+  }
+  if(action==="save_saved_item"){
+   const content=typeof body.content==="string"?body.content.trim():"",title=typeof body.title==="string"?body.title.trim():content.split("\n")[0].slice(0,120)||"Saved response",conversationId=typeof body.conversationId==="string"?body.conversationId:"",model=typeof body.model==="string"?body.model.slice(0,128):null;
+   if(!content||content.length>12000||!title||title.length>120)return reply({error:"Saved item title must be 1–120 characters and content 1–12,000 characters."},400);
+   if(conversationId){
+    if(!/^[0-9a-f-]{36}$/i.test(conversationId))return reply({error:"Invalid source conversation."},400);
+    const {data:conversation,error:conversationError}=await db.from("conversations").select("id").eq("id",conversationId).eq("owner_uid",uid).maybeSingle();
+    if(conversationError)throw conversationError;if(!conversation)return reply({error:"Source conversation not found."},404);
+   }
+   const {count,error:countError}=await db.from("saved_items").select("id",{count:"exact",head:true}).eq("owner_uid",uid);
+   if(countError)throw countError;if((count??0)>=100)return reply({error:"You can save up to 100 items. Delete an existing item first."},409);
+   const {data,error}=await db.from("saved_items").insert({owner_uid:uid,conversation_id:conversationId||null,title,content,model}).select("id,title,content,conversation_id,model,created_at,updated_at").single();
+   if(error)throw error;return reply({item:data},201);
+  }
+  if(action==="update_saved_item"){
+   const id=typeof body.id==="string"?body.id:"",title=typeof body.title==="string"?body.title.trim():"";
+   if(!/^[0-9a-f-]{36}$/i.test(id)||!title||title.length>120)return reply({error:"Provide a valid saved item and a title of 1–120 characters."},400);
+   const {data,error}=await db.from("saved_items").update({title,updated_at:new Date().toISOString()}).eq("id",id).eq("owner_uid",uid).select("id,title,content,conversation_id,model,created_at,updated_at").maybeSingle();
+   if(error)throw error;if(!data)return reply({error:"Saved item not found."},404);return reply({item:data});
+  }
+  if(action==="delete_saved_item"){
+   const id=typeof body.id==="string"?body.id:"";
+   if(!/^[0-9a-f-]{36}$/i.test(id))return reply({error:"Invalid saved item."},400);
+   const {data,error}=await db.from("saved_items").delete().eq("id",id).eq("owner_uid",uid).select("id").maybeSingle();
+   if(error)throw error;if(!data)return reply({error:"Saved item not found."},404);return reply({deleted:true});
+  }
   if(action==="get_user_memory"){
    const [{data:settings,error:settingsError},{data:items,error:itemsError}]=await Promise.all([
     db.from("user_memory_settings").select("memory_enabled").eq("owner_uid",uid).maybeSingle(),
