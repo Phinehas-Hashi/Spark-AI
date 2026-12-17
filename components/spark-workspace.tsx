@@ -241,7 +241,7 @@ export default function SparkWorkspace() {
     setSavedNotice("");setSavedError("");
     try{
       const token=await user.getIdToken(),title=content.split("\n").find(line=>line.trim())?.slice(0,120)||"Saved response";
-      const response=await fetch("/api/saved-items",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({conversationId,title,content,model:selectedModel})});
+      const response=await fetch("/api/saved-items",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({conversationId,title,content})});
       const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not save this response.");
       setSavedNotice("Response saved to your Saved Items library.");
     }catch(error){setSavedError(error instanceof Error?error.message:"Could not save this response.");}
