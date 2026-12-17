@@ -29,7 +29,7 @@ Deno.serve(async(request:Request)=>{
  if(userPortalActions.has(action)){
   const {data:portalMember,error:portalMemberError}=await db.from("workspace_members").select("role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();
   if(portalMemberError)return reply({error:"User Portal membership could not be verified."},503);
-  if(portalMember?.role==="founder"||portalMember.role==="admin")return reply({error:"This account must use its dedicated private portal. User Portal access is restricted to Standard and Premium accounts."},403);
+  if(portalMember?.role==="founder"||portalMember?.role==="admin")return reply({error:"This account must use its dedicated private portal. User Portal access is restricted to Standard and Premium accounts."},403);
  }
  try{
   if(action==="bootstrap_founder"){
