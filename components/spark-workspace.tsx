@@ -351,8 +351,8 @@ export default function SparkWorkspace() {
 
         <div className="sidebar-bottom">
           <div className="plan-card">
-            <div className="plan-top"><span className="plan-icon"><Zap size={14} /></span><span>SPARK AI</span><span className="plan-live">{usageSummary?.plan==="premium"?"PREMIUM":"STANDARD"}</span></div>
-            <p>{usageSummary?.plan==="premium"?"Premium membership":"Standard membership"}</p>
+            <div className="plan-top"><span className="plan-icon"><Zap size={14} /></span><span>SPARK AI</span><span className="plan-live">{usageSummary?.plan==="premium"?"PREMIUM":usageSummary?.plan==="founder"?"FOUNDER":usageSummary?.plan==="admin"?"ADMIN":"STANDARD"}</span></div>
+            <p>{usageSummary?.plan==="premium"?"Premium membership":usageSummary?.plan==="founder"?"Founder access":usageSummary?.plan==="admin"?"Administrator access":"Standard membership"}</p>
             <small>{usageLoading?"Loading account usage…":usageSummary?.remaining?.dailyRequests===null?"Unlimited personal request quota":`${usageSummary?.remaining?.dailyRequests??"—"} requests remaining today`}</small>
           </div>
           <button className="profile-row" onClick={() => { setActive("Settings"); setMobileNav(false); }} aria-label="Open profile and personalization settings">
