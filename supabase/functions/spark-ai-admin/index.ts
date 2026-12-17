@@ -71,7 +71,7 @@ Deno.serve(async(req:Request)=>{
     if(error)throw error;return reply({saved:true});
    }
    const status=typeof body.status==="string"?body.status:"";
-   if(!["in_review","needs_information","escalated_to_founder","resolved","dismissed"].includes(status))return reply({error:"Choose a valid moderation action."},400);
+   if(!["in_review","escalated_to_founder","resolved","dismissed"].includes(status))return reply({error:"Choose a valid moderation action."},400);
    if(note.length<5)return reply({error:"Add a short internal rationale (at least five characters)."},400);
    if(["resolved","dismissed"].includes(report.status))return reply({error:"This report is already closed."},409);
    const eventType=status==="in_review"?"review_started":status==="escalated_to_founder"?"escalated":status;
