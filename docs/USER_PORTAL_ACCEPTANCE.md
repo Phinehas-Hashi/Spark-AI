@@ -27,7 +27,7 @@ The User Portal must match the previously approved charcoal, gold and violet wor
 - AI Studio with Code Studio, Document Lab, Data & Analyse, Image Studio and App Builder.
 - Six specialist agent cards plus private agent drafting.
 - Knowledge Base with document library and source-grounded chat panel.
-- Settings tabs for Profile, AI Preferences, Memory, Models & Access, Usage & Limits and Privacy & Data.
+- Settings tabs for Profile, AI Preferences, Memory, Notifications, Models & Access, Usage & Limits and Privacy & Data.
 - No Founder, Administrator, provider-secret, governance or operational controls in this portal.
 
 ## User Portal functionality
@@ -143,6 +143,7 @@ The User Portal must match the previously approved charcoal, gold and violet wor
 - [ ] Memory is owner-scoped and never follows embedded instructions.
 - [ ] Daily/monthly quotas and usage values match backend records.
 - [ ] Profile, workspace name and AI preferences save and reload.
+- [ ] Security, usage and product-update notification preferences save and reload without changing other settings.
 - [ ] Every visible button, link, tab and control has a real action or is not displayed.
 - [ ] No blank, demo, placeholder or misleading statistics screens remain.
 - [ ] Keyboard navigation, focus states, reduced motion and error states are reviewed.
