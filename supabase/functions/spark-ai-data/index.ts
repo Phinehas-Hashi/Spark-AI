@@ -30,6 +30,13 @@ Deno.serve(async(request:Request)=>{
   const {data:portalMember,error:portalMemberError}=await db.from("workspace_members").select("role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();
   if(portalMemberError)return reply({error:"User Portal membership could not be verified."},503);
   if(portalMember?.role==="founder"||portalMember?.role==="admin")return reply({error:"This account must use its dedicated private portal. User Portal access is restricted to Standard and Premium accounts."},403);
+
+ const verificationActions=new Set(["list_verification_requests","get_verification_request","create_verification_request","create_verification_upload","confirm_verification_upload","withdraw_verification_request","resubmit_verification_request"]);
+ if(verificationActions.has(action)){
+  const {data:verificationMember,error:verificationMemberError}=await db.from("workspace_members").select("role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();
+  if(verificationMemberError)return reply({error:"Verification membership could not be checked."},503);
+  if(!verificationMember||verificationMember.role!=="member"||verificationMember.status!=="active")return reply({error:"An active Standard or Premium member account is required for verification."},403);
+ }
  }
  try{
   if(action==="bootstrap_founder"){
