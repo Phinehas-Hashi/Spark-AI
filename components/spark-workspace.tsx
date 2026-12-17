@@ -566,7 +566,8 @@ export default function SparkWorkspace() {
               .hub-use{padding:9px 12px;border:1px solid #78623b;border-radius:7px;background:#d6ad6318;color:#e7c781;font-size:9px;transition:background .2s ease,border-color .2s ease}
               .hub-use:not(:disabled):hover{background:#d6ad6330;border-color:#d6ad63}
               .hub-use:disabled{opacity:.4;cursor:not-allowed}
-              @media(max-width:1050px){.hub-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}\n               @media(prefers-reduced-motion:reduce){.hub-card,.hub-card:before,.hub-art:before,.hub-art:after,.hub-art-mark,.hub-use{transition:none}.hub-card:hover,.hub-card:focus-within{transform:none}}
+              @media(max-width:1050px){.hub-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+               @media(prefers-reduced-motion:reduce){.hub-card,.hub-card:before,.hub-art:before,.hub-art:after,.hub-art-mark,.hub-use{transition:none}.hub-card:hover,.hub-card:focus-within{transform:none}}
               .hub-error,.hub-empty{padding:16px;border:1px solid #624545;border-radius:9px;background:#241819;color:#e1b4b4;font-size:10px;line-height:1.7;margin-bottom:14px}
               .hub-foot{margin-top:15px;color:#777985;font-size:9px;line-height:1.7}
               @media(max-width:760px){.model-hub-page{padding:30px 18px 22px}.hub-art{height:132px}.hub-grid{grid-template-columns:1fr}.hub-head{align-items:flex-start}.hub-head p{max-width:250px}.hub-refresh{padding:9px}}
