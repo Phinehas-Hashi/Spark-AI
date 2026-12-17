@@ -42,6 +42,7 @@ This matrix is the release gate for the Administrator Portal and its associated 
 | SK-11 | Inspect Shared Library data access | No reads of personal Knowledge Base documents, chunks, embeddings or storage | Static review complete; E2E pending |
 | SK-12 | Direct anon/authenticated database access | Denied; RLS on; service role only | Database privilege check passed |
 | SK-13 | Draft → publish → unpublish lifecycle | Draft hidden, published visible by status, unpublish hides again | Rollback-only SQL lifecycle test passed; API E2E pending |
+| SK-14 | Resource create/update/status and audit | Each mutation and metadata-only audit event commit atomically; editing a published item returns it to draft | Rollback-only SQL test passed for create, publish, edit-to-draft and three audit entries; no test rows retained |
 
 ## Moderation
 
