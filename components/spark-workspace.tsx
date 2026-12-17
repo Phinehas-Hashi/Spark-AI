@@ -72,6 +72,7 @@ export default function SparkWorkspace() {
   const [archivedConversations,setArchivedConversations]=useState<Array<{id:string;title:string;last_message_at?:string;created_at?:string;updated_at?:string}>>([]);
   const [historyFilter,setHistoryFilter]=useState<"active"|"archived">("active");
   const [renamingId,setRenamingId]=useState<string|null>(null);
+  const [deleteConfirmId,setDeleteConfirmId]=useState<string|null>(null);
   const [renameValue,setRenameValue]=useState("");
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
@@ -252,6 +253,27 @@ export default function SparkWorkspace() {
       await refreshHistory();
     }catch(error){setHistoryError(error instanceof Error?error.message:"Could not archive this conversation.");}
   };
+  const deleteConversation = async (id:string) => {
+    if(!user)return;setHistoryError("");
+    try{
+      const token=await user.getIdToken(),response=await fetch(`/api/conversations/${id}?permanent=true`,{method:"DELETE",headers:{Authorization:`Bearer ${token}`}});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not delete this conversation.");
+      setDeleteConfirmId(null);setArchivedConversations(current=>current.filter(item=>item.id!==id));
+      if(conversationId===id){setConversationId(null);setMessages([]);}
+      await refreshHistory();
+    }catch(error){setHistoryError(error instanceof Error?error.message:"Could not delete this conversation.");}
+  };
+  const exportConversation = async (id:string) => {
+    if(!user)return;setHistoryError("");
+    try{
+      const token=await user.getIdToken(),response=await fetch(`/api/conversations/${id}?includeArchived=true`,{headers:{Authorization:`Bearer ${token}`},cache:"no-store"});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not export this conversation.");
+      const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+      const url=URL.createObjectURL(blob),link=document.createElement("a");
+      link.href=url;link.download=`spark-ai-conversation-${id}.json`;link.click();URL.revokeObjectURL(url);
+    }catch(error){setHistoryError(error instanceof Error?error.message:"Could not export this conversation.");}
+  };
+
   const restoreConversation = async (id:string) => {
     if(!user)return;setHistoryError("");
     try{
@@ -580,7 +602,7 @@ export default function SparkWorkspace() {
             <div className="history-cards">
               {filteredConversations.length===0?<div className="history-empty">{historyFilter==="archived"?"No archived conversations.":"No saved conversations yet. Start a new conversation to create your history."}</div>:filteredConversations.map(item=><article className="history-card" key={item.id}>
                 {renamingId===item.id?<div style={{display:"flex",gap:7,flex:1,padding:8}}><input value={renameValue} maxLength={120} onChange={event=>setRenameValue(event.target.value)} aria-label="New conversation title" style={{flex:1,minWidth:0,background:"#101116",border:"1px solid #51452f",borderRadius:6,color:"#eeeae1",padding:"8px 10px"}}/><button className="history-archive" onClick={()=>void renameConversation(item.id)}>Save</button><button className="history-archive" onClick={()=>setRenamingId(null)}>Cancel</button></div>:<button className="history-open" onClick={()=>void openConversation(item.id)}><span className="history-icon"><MessageSquare size={16}/></span><span className="history-copy"><strong>{item.title||"New conversation"}</strong><small>{new Date(item.last_message_at||item.updated_at||item.created_at||Date.now()).toLocaleString()}</small></span><ChevronRight size={16}/></button>}
-                {historyFilter==="active"?<><button className="history-archive" onClick={()=>{setRenamingId(item.id);setRenameValue(item.title||"New conversation");}}>Rename</button><button className="history-archive" onClick={()=>void archiveConversation(item.id)}>Archive</button></>:<button className="history-archive" onClick={()=>void restoreConversation(item.id)}>Restore</button>}
+                {historyFilter==="active"?<><button className="history-archive" onClick={()=>{setRenamingId(item.id);setRenameValue(item.title||"New conversation");}}>Rename</button><button className="history-archive" onClick={()=>void archiveConversation(item.id)}>Archive</button><button className="history-archive" onClick={()=>void exportConversation(item.id)}>Export</button></>:<><button className="history-archive" onClick={()=>void restoreConversation(item.id)}>Restore</button><button className="history-archive" onClick={()=>void exportConversation(item.id)}>Export</button>{deleteConfirmId===item.id?<><button className="history-archive" onClick={()=>void deleteConversation(item.id)}>Confirm delete</button><button className="history-archive" onClick={()=>setDeleteConfirmId(null)}>Cancel</button></>:<button className="history-archive" onClick={()=>setDeleteConfirmId(item.id)}>Delete</button>}</>}
               </article>)}
             </div>          </div>
         ) : (
