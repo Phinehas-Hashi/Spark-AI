@@ -56,9 +56,9 @@ export async function POST(request:Request){
   const messages:ModelMessage[]=[...history.map(x=>({role:x.role,content:x.content})),{role:"user",content:userText}];
   const maxOutputTokens=Number(prepared.data.maxOutputTokens)||768;
   const prefs=requestBody.personalization&&typeof requestBody.personalization==="object"?requestBody.personalization as Record<string,unknown>:{};
-  const responseStyle=prefs.responseStyle==="concise"?"Use concise, direct answers and avoid unnecessary elaboration.":prefs.responseStyle==="detailed"?"Give thorough explanations, useful context and clear step-by-step guidance when appropriate.":"Use balanced detail: complete but focused answers.";
-  const tone=prefs.tone==="friendly"?"Use a friendly, approachable tone while remaining precise.":"Use a professional, clear and measured tone.";
-  const language=prefs.language==="en"?"Respond in English unless the user explicitly requests another language.":"";
+  const responseStyle=prefs.responseStyle==="detailed"?"Give thorough explanations, useful context and relevant examples.":prefs.responseStyle==="step-by-step"?"Break complex tasks into ordered, practical steps.":"Use clear, concise answers while retaining the information needed to complete the task.";
+  const tone=prefs.tone==="friendly"?"Use a friendly, approachable tone while remaining precise.":prefs.tone==="formal"?"Use a formal, objective and carefully structured tone.":prefs.tone==="direct"?"Use a direct, decisive tone and avoid unnecessary preamble.":prefs.tone==="creative"?"Use an imaginative and expressive tone while keeping factual claims accurate.":"Use a balanced, professional and measured tone.";
+  const language=prefs.language==="sw"?"Respond in Kiswahili unless the user explicitly requests another language.":"Respond in English unless the user explicitly requests another language.";
   const density=prefs.density==="compact"?"Prefer compact formatting and concise section spacing.":"Use comfortable spacing and readable structure.";
   const result=streamText({
    model,
