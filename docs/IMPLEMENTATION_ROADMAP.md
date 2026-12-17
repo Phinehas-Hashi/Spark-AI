@@ -152,7 +152,7 @@ Each portal must have independent navigation, layout and server-enforced permiss
 - [x] Removed the unsupported “needs information” moderation action because no user-facing follow-up messaging exists.
 - [ ] Add ownership-isolation, role-denial, guessed-ID, internal-note privacy, and status-transition tests.
 - [x] Make the five-per-24-hour report limit concurrency-safe using a transaction-scoped per-reporter advisory lock and atomic report/event creation.
-- [x] Retain reports for 180 days after submission, shortened to 90 days after resolution/dismissal; scheduled retention worker deletes expired reports and cascades event history.
+- [x] Retain reports for 180 days after submission or 90 days after resolution/dismissal, whichever comes first; scheduled retention worker deletes expired reports and cascades event history.
 - [ ] Deploy Edge Functions only after CI and security review; complete manual acceptance on one preview.
 
 ### Shared Knowledge Library — implementation committed; not live
