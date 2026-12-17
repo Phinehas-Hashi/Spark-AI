@@ -149,10 +149,12 @@ Each portal must have independent navigation, layout and server-enforced permiss
 - [x] Reports include only fields and optional excerpts explicitly submitted by the user; no private conversation retrieval.
 - [x] Administrator can triage, add internal notes, resolve/dismiss, or escalate to Founder; no account sanctions or platform enforcement.
 - [x] Recent authentication is required for privileged moderation actions.
+- [x] Moderation status, event and metadata-only audit changes execute transactionally; closed reports cannot be reopened.
 - [x] Removed the unsupported “needs information” moderation action because no user-facing follow-up messaging exists.
 - [ ] Add ownership-isolation, role-denial, guessed-ID, internal-note privacy, and status-transition tests.
 - [x] Make the five-per-24-hour report limit concurrency-safe using a transaction-scoped per-reporter advisory lock and atomic report/event creation.
 - [x] Retain reports for 180 days after submission or 90 days after resolution/dismissal, whichever comes first; scheduled retention worker deletes expired reports and cascades event history.
+- [x] Rollback-only SQL tests passed for atomic report/event creation and rate limit, plus status/event/audit transition and closed-report rejection.
 - [ ] Deploy Edge Functions only after CI and security review; complete manual acceptance on one preview.
 
 Detailed security and manual acceptance matrix: `docs/PORTAL_2_SECURITY_TEST_MATRIX.md`.
