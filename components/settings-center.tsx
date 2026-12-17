@@ -1,6 +1,6 @@
 "use client";
-import {useEffect,useState} from "react";
-import {Activity,BookOpen,BrainCircuit,Check,ChevronRight,Database,LockKeyhole,MemoryStick,Settings2,ShieldCheck,SlidersHorizontal,UserRound,X} from "lucide-react";
+import {useCallback,useEffect,useState} from "react";
+import {Activity,BookOpen,BrainCircuit,Check,ChevronRight,Database,LockKeyhole,MemoryStick,ShieldCheck,SlidersHorizontal,UserRound} from "lucide-react";
 import {useSparkAuth} from "@/components/spark-auth-provider";
 import {DEFAULT_FREE_CHAT_MODEL,FREE_CHAT_MODELS} from "@/lib/spark-ai/models";
 export type Personalization={tone:string;responseStyle:string;language:string;density:string};
@@ -67,7 +67,7 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
   return()=>{cancelled=true};
  },[user,userId,onDefaultModelChange,onProfileNameChange,onPersonalizationChange]);
 
- const loadMemory=async()=>{
+ const loadMemory=useCallback(async()=>{
   if(!user)return;
   setMemoryLoading(true);setMemoryError("");
   try{
@@ -79,8 +79,8 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
    setMemoryItems(Array.isArray(data.items)?data.items:[]);
   }catch(e){setMemoryError(e instanceof Error?e.message:"Could not load saved memory.");}
   finally{setMemoryLoading(false)}
- };
- useEffect(()=>{if(activeTab==="Memory")void loadMemory()},[activeTab,user]);
+ },[user]);
+ useEffect(()=>{if(activeTab==="Memory")void loadMemory()},[activeTab,loadMemory]);
 
  const saveProfile=async()=>{
   if(!user)return;setSaving(true);setNotice("");setError("");
@@ -108,7 +108,7 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
    const token=await user.getIdToken();
    const response=await fetch("/api/memory",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({action:"set_user_memory_enabled",enabled})});
    const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not update memory settings.");
-   setMemoryEnabled(data.memoryEnabled===true);setMemoryNotice(enabled?"Saved context will be included in new chats.":"Saved context will no longer be included in new chats.");
+   setMemoryEnabled(data.memoryEnabled===true);setMemoryNotice(enabled?"Saved context will be included in your chat requests.":"Saved context will no longer be included in new chats.");
   }catch(e){setMemoryError(e instanceof Error?e.message:"Could not update memory settings.")}
   finally{setMemorySaving(false)}
  };
@@ -197,7 +197,7 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
   {activeTab==="Memory"&&<section className="settings-panel">
    <h2 className="panel-title">Personal memory</h2><p className="panel-description">Save context that you choose to reuse across conversations. Memory is off by default; nothing is added automatically.</p>
    {memoryError&&<div className="settings-error" role="alert">{memoryError}</div>}{memoryNotice&&<div className="settings-notice" role="status">{memoryNotice}</div>}
-   <div className="memory-toggle"><div><strong>Use saved context in new chats</strong><small>When enabled, your saved items are included as reference context. You can edit or delete them at any time.</small></div><label className="switch"><input type="checkbox" checked={memoryEnabled} disabled={memorySaving||memoryLoading} onChange={event=>void toggleMemory(event.target.checked)} aria-label="Enable personal memory"/><span/></label></div>
+   <div className="memory-toggle"><div><strong>Use saved context in new chats</strong><small>When enabled, your saved items are included as reference context in your chats. You can edit or delete them at any time.</small></div><label className="switch"><input type="checkbox" checked={memoryEnabled} disabled={memorySaving||memoryLoading} onChange={event=>void toggleMemory(event.target.checked)} aria-label="Enable personal memory"/><span/></label></div>
    <div className="field-grid">
     <div className="field"><label htmlFor="memory-title">Memory title</label><input id="memory-title" value={memoryTitle} maxLength={80} onChange={event=>setMemoryTitle(event.target.value)} placeholder="e.g. Learning goals"/></div>
     <div className="field"><label htmlFor="memory-category">Category</label><select id="memory-category" value={memoryCategory} onChange={event=>setMemoryCategory(event.target.value)}>{categories.map(category=><option key={category} value={category}>{category[0].toUpperCase()+category.slice(1)}</option>)}</select></div>
