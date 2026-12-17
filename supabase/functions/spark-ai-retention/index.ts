@@ -126,12 +126,140 @@ Deno.serve(async (request: Request) => {
     }
   }
 
+
+  const verificationCutoff = now;
+  const { data: expiredVerificationRequests, error: verificationQueryError } = await client
+    .from("verification_requests")
+    .select("id,owner_uid")
+    .not("retention_expires_at", "is", null)
+    .lte("retention_expires_at", verificationCutoff)
+    .is("evidence_deleted_at", null)
+    .in("status", ["approved", "rejected", "withdrawn"])
+    .order("retention_expires_at", { ascending: true })
+    .limit(MAX_BATCH);
+
+  let verificationRequestsProcessed = 0;
+  let verificationEvidenceDeleted = 0;
+  let verificationFailed = 0;
+  if (verificationQueryError) {
+    console.error("Verification retention query failed", verificationQueryError.message);
+    verificationFailed += 1;
+  } else {
+    for (const verification of expiredVerificationRequests ?? []) {
+      let evidence: Array<{ id: string; object_path: string }> = [];
+      try {
+        const { data, error } = await client.from("verification_evidence")
+          .select("id,object_path")
+          .eq("request_id", verification.id)
+          .eq("owner_uid", verification.owner_uid);
+        if (error) throw error;
+        evidence = data ?? [];
+        const paths = evidence.map((item) => item.object_path);
+        if (paths.length) {
+          const { error: storageError } = await client.storage
+            .from("spark-ai-verification-evidence")
+            .remove(paths);
+          if (storageError) throw storageError;
+          const { error: deleteError } = await client.from("verification_evidence")
+            .delete()
+            .eq("request_id", verification.id)
+            .eq("owner_uid", verification.owner_uid);
+          if (deleteError) throw deleteError;
+          for (const item of evidence) {
+            const { error: auditError } = await client.from("verification_retention_audit").insert({
+              request_id: verification.id,
+              owner_uid: verification.owner_uid,
+              object_path: item.object_path,
+              outcome: "deleted",
+              error_message: null,
+            });
+            if (auditError) console.error("Verification retention audit insert failed", auditError.message);
+          }
+          verificationEvidenceDeleted += paths.length;
+        }
+        const { error: markError } = await client.from("verification_requests")
+          .update({ evidence_deleted_at: now })
+          .eq("id", verification.id)
+          .eq("owner_uid", verification.owner_uid)
+          .is("evidence_deleted_at", null);
+        if (markError) throw markError;
+        verificationRequestsProcessed += 1;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unknown verification retention error.";
+        const auditPath = evidence[0]?.object_path ?? ("request:" + verification.id);
+        const { error: auditError } = await client.from("verification_retention_audit").insert({
+          request_id: verification.id,
+          owner_uid: verification.owner_uid,
+          object_path: auditPath,
+          outcome: "failed",
+          error_message: message.slice(0, 500),
+        });
+        if (auditError) console.error("Verification retention failure audit insert failed", auditError.message);
+        console.error("Verification evidence retention failed", verification.id, message);
+        verificationFailed += 1;
+      }
+    }
+  }
+
+  const orphanCutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { data: orphanUploads, error: orphanQueryError } = await client
+    .from("verification_upload_intents")
+    .select("id,request_id,owner_uid,object_path")
+    .eq("status", "issued")
+    .lte("created_at", orphanCutoff)
+    .order("created_at", { ascending: true })
+    .limit(MAX_BATCH);
+
+  let orphanUploadsExpired = 0;
+  if (orphanQueryError) {
+    console.error("Verification upload cleanup query failed", orphanQueryError.message);
+    verificationFailed += 1;
+  } else {
+    for (const intent of orphanUploads ?? []) {
+      try {
+        const { error: storageError } = await client.storage
+          .from("spark-ai-verification-evidence")
+          .remove([intent.object_path]);
+        if (storageError) throw storageError;
+        const { error: updateError } = await client.from("verification_upload_intents")
+          .update({ status: "expired" })
+          .eq("id", intent.id)
+          .eq("status", "issued");
+        if (updateError) throw updateError;
+        const { error: auditError } = await client.from("verification_retention_audit").insert({
+          request_id: intent.request_id,
+          owner_uid: intent.owner_uid,
+          object_path: intent.object_path,
+          outcome: "orphan_expired",
+          error_message: null,
+        });
+        if (auditError) console.error("Orphan upload audit insert failed", auditError.message);
+        orphanUploadsExpired += 1;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Unknown orphan upload cleanup error.";
+        const { error: auditError } = await client.from("verification_retention_audit").insert({
+          request_id: intent.request_id,
+          owner_uid: intent.owner_uid,
+          object_path: intent.object_path,
+          outcome: "failed",
+          error_message: message.slice(0, 500),
+        });
+        if (auditError) console.error("Orphan upload failure audit insert failed", auditError.message);
+        verificationFailed += 1;
+      }
+    }
+  }
+
   return reply({
     scanned: expired?.length ?? 0,
     deleted,
     failed,
     batchLimit: MAX_BATCH,
     hasMore: (expired?.length ?? 0) === MAX_BATCH,
+    verificationRequestsProcessed,
+    verificationEvidenceDeleted,
+    orphanUploadsExpired,
+    verificationFailed,
     checkedAt: now,
   });
 });
