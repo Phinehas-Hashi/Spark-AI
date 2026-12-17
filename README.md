@@ -24,7 +24,7 @@ The current development priority is Portal 1 only. The User Portal is the root e
 - OCR and local semantic indexing are opt-in to avoid unexpected mobile-data downloads.
 - Conversation history with search, rename, archive, restore, export and permanent deletion, plus a private Saved Items library for bookmarked responses.
 - Daily/monthly quotas, per-request token caps and per-model request summaries.
-- Settings with profile, AI preferences, opt-in personal memory, model access, usage and privacy controls.
+- Settings with profile, AI preferences, opt-in personal memory, notification preferences, model access, usage and privacy controls.
 
 ## Model and provider policy
 
