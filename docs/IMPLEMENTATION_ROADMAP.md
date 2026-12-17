@@ -179,6 +179,7 @@ Detailed security and manual acceptance matrix: `docs/PORTAL_2_SECURITY_TEST_MAT
 - [x] Private RLS-protected ticket/message schema and owner-scoped user submission, history, and replies.
 - [x] Administrator queue, filtering, ticket detail, public replies, and status updates.
 - [x] Message bodies are excluded from audit metadata; no private chat, memory, or Knowledge Base access.
+- [x] Ticket creation, member/admin replies, internal notes, status changes and metadata-only audit writes are transactional; rollback-only SQL tests passed for reply/status/closed-ticket rules.
 - [ ] Complete end-to-end ownership, internal-message privacy, role-denial, and status-transition tests.
 - [ ] Deploy Edge Functions only after CI and security review; complete targeted User Portal Support Center retest.
 
