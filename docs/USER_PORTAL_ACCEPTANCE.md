@@ -16,6 +16,7 @@ User navigation:
 7. History
 8. Usage
 9. Settings
+10. Support
 
 ## Approved visual reference
 
@@ -29,6 +30,7 @@ The User Portal must match the previously approved charcoal, gold and violet wor
 - Knowledge Base with document library and source-grounded chat panel.
 - Settings tabs for Profile, AI Preferences, Memory, Notifications, Models & Access, Usage & Limits and Privacy & Data.
 - No Founder, Administrator, provider-secret, governance or operational controls in this portal.
+- Support Center submits and displays only the signed-in user's support tickets; it does not expose private workspace content.
 
 ## User Portal functionality
 
@@ -103,6 +105,14 @@ The User Portal must match the previously approved charcoal, gold and violet wor
 - Privacy & Data shortcuts to History and Knowledge Base.
 - No Team & Access, Administrator or Founder controls.
 
+## Support Center (added after original Portal 1 acceptance)
+- Create a support request with subject, category and message.
+- List only the signed-in user's tickets.
+- Open a ticket and see only public messages; internal notes are never returned.
+- Reply to an owned ticket and verify the ticket reopens to the Open state.
+- Closed tickets reject further user replies.
+- Support requests must not expose prompts, conversations, personal memory, Knowledge Base documents or payment credentials.
+
 ## Acceptance tests
 
 - [ ] Standard user can sign up, sign in, refresh and sign out.
@@ -156,10 +166,11 @@ The User Portal must match the previously approved charcoal, gold and violet wor
 
 ## Acceptance result
 
-- User confirmed all manual acceptance tests passed on the deployed Portal 1 preview on 17 December 2026.
+- User confirmed all original Portal 1 manual acceptance tests passed on the deployed preview on 17 December 2026.
+- The Support Center was added after that acceptance and requires the targeted tests listed above; it is not yet included in the original acceptance result.
 - The preview deployment was verified READY for the accepted branch commit.
 - GitHub CI passed typecheck, lint and production build before acceptance.
 - Spark AI preview-only migrations and required preview Edge Functions were applied and verified.
 - Chat remains disabled; paid models, paid fallbacks and external execution remain blocked.
-- Portal 1 is accepted. Keep the branch open. No merge to `main`, production promotion, provider activation or work on Portal 2/3 is implied by this acceptance.
+- The original Portal 1 scope is accepted. The subsequent Support Center enhancement requires targeted retesting. Portal 2 Administrator Portal is in progress; Portal 3 Founder Portal has not started. Keep the branch open. No merge to `main`, production promotion or provider activation is implied.
 - Spark Stack Academy project and database remain untouched.
