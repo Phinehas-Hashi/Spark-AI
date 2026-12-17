@@ -112,9 +112,15 @@ Deno.serve(async(req:Request)=>{
    const requestId=typeof body.requestId==="string"?body.requestId:"",status=typeof body.status==="string"?body.status:"",reviewerNote=typeof body.reviewerNote==="string"?body.reviewerNote.trim():"";
    if(!/^[0-9a-f-]{36}$/i.test(requestId)||!["in_review","needs_information","approved","rejected"].includes(status))return reply({error:"Choose a valid review action."},400);
    if(status!=="in_review"&&(reviewerNote.length<5||reviewerNote.length>2000))return reply({error:"Add a clear reviewer message (5–2,000 characters)."},400);
-   const {data:request,error:re}=await db.from("verification_requests").select("id,owner_uid,status").eq("id",requestId).eq("workspace_key","spark-ai").maybeSingle();if(re)throw re;if(!request)return reply({error:"Verification request not found."},404);
+   const {data:request,error:re}=await db.from("verification_requests").select("id,owner_uid,status,verification_type").eq("id",requestId).eq("workspace_key","spark-ai").maybeSingle();if(re)throw re;if(!request)return reply({error:"Verification request not found."},404);
    const allowed:Record<string,string[]>={submitted:["in_review","needs_information","approved","rejected"],in_review:["needs_information","approved","rejected"]};
    if(!allowed[request.status]?.includes(status))return reply({error:"This verification request cannot transition from its current status."},409);
+   if(status==="approved"){
+    const {data:evidence,error:ee}=await db.from("verification_evidence").select("evidence_type").eq("request_id",requestId).eq("owner_uid",request.owner_uid);if(ee)throw ee;
+    const types=new Set((evidence??[]).map(x=>x.evidence_type));
+    const sufficient=request.verification_type==="identity"?types.has("government_id_front")&&types.has("selfie"):request.verification_type==="professional"?types.has("professional_certificate")||types.has("professional_license"):types.has("institution_registration")||types.has("institution_letter");
+    if(!sufficient)return reply({error:"Required supporting evidence is missing for this verification category."},409);
+   }
    const now=new Date().toISOString(),update:Record<string,unknown>={status,reviewer_uid:uid,reviewer_note:status==="in_review"?null:reviewerNote,updated_at:now};
    if(status==="approved"||status==="rejected")update.reviewed_at=now;
    const {data:updated,error}=await db.from("verification_requests").update(update).eq("id",requestId).eq("workspace_key","spark-ai").select("id,status,reviewer_note,updated_at,reviewed_at").single();if(error)throw error;
