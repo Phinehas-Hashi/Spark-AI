@@ -69,6 +69,7 @@ export default function SparkWorkspace() {
   const { user, loading: authLoading, configurationError } = useSparkAuth();
   const router = useRouter();
   const [privilegedCheckDone, setPrivilegedCheckDone] = useState(false);
+  const [workspaceAccessError,setWorkspaceAccessError]=useState("");
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [conversations, setConversations] = useState<Array<{id:string;title:string;last_message_at?:string;created_at?:string;updated_at?:string}>>([]);
   const [historyQuery, setHistoryQuery] = useState("");
@@ -88,23 +89,24 @@ export default function SparkWorkspace() {
   const { messages, sendMessage, setMessages, status, error, stop } = useChat({ transport });
 
   useEffect(() => {
-    if (!user) { setPrivilegedCheckDone(false); return; }
+    if (!user) { setPrivilegedCheckDone(false);setWorkspaceAccessError("");return; }
     let live = true;
-    const marker = sessionStorage.getItem("sparkai:privileged:" + user.uid);
     async function checkPrivilegedRoute() {
       try {
         const token = await user!.getIdToken();
         const response = await fetch("/api/admin/workspace?view=workspace", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
         if (!live) return;
-        if (response.ok) {
+        if (!response.ok) throw new Error("Your Spark AI workspace membership could not be verified.");
+        {
           const data = await response.json();
           const role = data.member?.role;
-          if ((role === "founder" || role === "admin") && marker !== "verified") {
+          if (role === "founder" || role === "admin") {
             router.replace("/private-access");
             return;
           }
+          if(typeof role!=="string"||!role)throw new Error("This account does not have an active Spark AI workspace membership.");
         }
-      } catch { /* Standard workspace remains available to non-privileged accounts. */ }
+      } catch (error) { if(live)setWorkspaceAccessError(error instanceof Error?error.message:"User Portal access could not be verified."); }
       if (live) setPrivilegedCheckDone(true);
     }
     void checkPrivilegedRoute();
@@ -216,6 +218,7 @@ export default function SparkWorkspace() {
   }, [user, active, modelHubRefreshKey]);
 
   if (authLoading || (user && !privilegedCheckDone)) return <main className="auth-shell"><div className="auth-loading">Checking secure workspace access…</div></main>;
+  if(workspaceAccessError)return <main className="auth-shell"><div className="auth-panel"><div className="auth-eyebrow">USER PORTAL ACCESS</div><h1>Access not verified.</h1><p className="auth-subtitle">{workspaceAccessError} Reload this page to retry. Privileged accounts must use their separate private portal.</p><button className="auth-submit" onClick={()=>window.location.reload()}>Retry access check</button></div></main>;
   if (configurationError) return <main className="auth-shell"><div className="auth-panel"><h1>Authentication setup required.</h1><p>{configurationError}</p></div></main>;
   if (!user) return <AuthScreen />;
 
