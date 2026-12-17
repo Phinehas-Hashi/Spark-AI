@@ -234,7 +234,7 @@ export default function KnowledgeBase() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not update retention.");
       setDocuments(current => current.map(item => item.id === doc.id ? { ...item, retention_expires_at: data.document.retention_expires_at } : item));
-      setNotice(value ? "Retention date saved. Scheduled deletion will be enabled in a later release." : "Retention date cleared. This document remains until you delete it.");
+      setNotice(value ? "Retention date saved. The configured retention service will enforce expiry." : "Retention date cleared. This document remains until you delete it.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not update retention.");
     } finally {
