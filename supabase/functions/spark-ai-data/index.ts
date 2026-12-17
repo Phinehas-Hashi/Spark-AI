@@ -31,6 +31,12 @@ Deno.serve(async(request:Request)=>{
   if(portalMemberError)return reply({error:"User Portal membership could not be verified."},503);
   if(portalMember?.role==="founder"||portalMember?.role==="admin")return reply({error:"This account must use its dedicated private portal. User Portal access is restricted to Standard and Premium accounts."},403);
 
+ const moderationActions=new Set(["list_my_moderation_reports","get_my_moderation_report","create_moderation_report"]);
+ if(moderationActions.has(action)){
+  const {data:moderationMember,error:moderationMemberError}=await db.from("workspace_members").select("role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();
+  if(moderationMemberError)return reply({error:"Moderation membership could not be checked."},503);
+  if(!moderationMember||moderationMember.role!=="member"||moderationMember.status!=="active")return reply({error:"An active Standard or Premium member account is required to submit or view reports."},403);
+ }
  const verificationActions=new Set(["list_verification_requests","get_verification_request","create_verification_request","create_verification_upload","confirm_verification_upload","withdraw_verification_request","resubmit_verification_request"]);
  if(verificationActions.has(action)){
   const {data:verificationMember,error:verificationMemberError}=await db.from("workspace_members").select("role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();
