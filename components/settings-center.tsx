@@ -59,7 +59,7 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
     if(cancelled)return;
     const name=typeof data.profile?.displayName==="string"?data.profile.displayName:"";
     setDisplayName(name);onProfileNameChange(name);
-    setWorkspaceName(typeof data.workspace?.name==="string"?data.workspace.name:"Spark AI");
+    setWorkspaceName(typeof data.settings?.workspace_name==="string"?data.settings.workspace_name:"Spark AI");
     const model=typeof data.settings?.default_model==="string"?data.settings.default_model:DEFAULT_FREE_CHAT_MODEL;
     setDefaultModel(model);onDefaultModelChange(model);
     const prefs={...defaultPersonalization,...(data.personalization||{})};
@@ -190,7 +190,7 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
   {activeTab==="Profile"&&<section className="settings-panel">
    <h2 className="panel-title">Your profile</h2><p className="panel-description">Your Spark AI identity and personal workspace details.</p>
    <div className="field-grid">
-    <div className="field"><label htmlFor="spark-display-name">Display name</label><input id="spark-display-name" value={displayName} maxLength={80} onChange={event=>setDisplayName(event.target.value)} placeholder="Your display name"/><small>This name is shown in your Spark AI workspace.</small></div>
+    <div className="field"><label htmlFor="spark-display-name">Display name</label><input id="spark-display-name" value={displayName} maxLength={60} onChange={event=>setDisplayName(event.target.value)} placeholder="Your display name"/><small>This name is shown in your Spark AI workspace.</small></div>
     <div className="field"><label htmlFor="spark-email">Email address</label><input id="spark-email" value={userEmail} readOnly disabled/><small>Your sign-in email is managed by Firebase Authentication.</small></div>
     <div className="field full"><label htmlFor="spark-workspace-name">Workspace name</label><input id="spark-workspace-name" value={workspaceName} maxLength={80} onChange={event=>setWorkspaceName(event.target.value)}/></div>
    </div>
