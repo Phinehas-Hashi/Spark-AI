@@ -36,7 +36,7 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
  <div className="field"><label htmlFor="profile-name">Display name</label><input id="profile-name" maxLength={60} value={profileName} onChange={e=>setProfileName(e.target.value)} placeholder="How should Spark AI address you?"/></div>
  <div className="field"><label>Signed-in email</label><div className="account-email">{userEmail||"Email unavailable"}</div></div>
  <div className="actions"><button className="save" onClick={saveProfile} disabled={profileSaving}>{profileSaving?"Saving…":"Save profile"}</button>{profileNotice&&<span className="status" role="status">{profileNotice}</span>}</div>
- <p className="hint">The display name is currently saved locally in this browser. It does not change your shared Firebase identity or Academy account.</p>
+ <p className="hint">Your display name is saved to your Spark AI account and synced across devices. It does not change your Firebase sign-in identity or Academy account.</p>
  </section>
  <section className="section"><h2>Personalization</h2><p>Set the default response experience for your Spark AI conversations.</p>
  <div className="field"><label htmlFor="response-style">Response detail</label><select id="response-style" value={personalization.responseStyle} onChange={e=>setPersonalization(p=>({...p,responseStyle:e.target.value as Personalization["responseStyle"]}))}><option value="balanced">Balanced · useful detail without unnecessary length</option><option value="concise">Concise · direct answers</option><option value="detailed">Detailed · deeper explanations and steps</option></select></div>
