@@ -12,6 +12,7 @@ async function verifyZeroListedPrice(model:string):Promise<boolean>{
 }
 export async function POST(request:Request){
  try{await requireSparkUser(request)}catch(e){return authErrorResponse(e)}
+ if(process.env.SPARK_AI_CHAT_ENABLED!=="true")return Response.json({error:"Spark AI chat is disabled pending readiness approval."},{status:503});
  if(!process.env.AI_GATEWAY_API_KEY&&!process.env.VERCEL_OIDC_TOKEN)return Response.json({error:"AI Gateway credentials are not configured."},{status:503});
  if(Number(request.headers.get("content-length")||0)>50000)return Response.json({error:"This conversation is too large."},{status:413});
  let body:unknown;try{body=await request.json()}catch{return Response.json({error:"Invalid JSON request."},{status:400})}
