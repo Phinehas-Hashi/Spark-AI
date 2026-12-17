@@ -39,11 +39,12 @@ function formatSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export default function KnowledgeBase() {
+export default function KnowledgeBase({chatAvailable,onUsePrompt}:{chatAvailable:boolean;onUsePrompt:(prompt:string)=>void}) {
   const { user } = useSparkAuth();
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [query, setQuery] = useState("");
+  const [knowledgeQuestion,setKnowledgeQuestion]=useState("");
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [workingId, setWorkingId] = useState("");
@@ -261,6 +262,9 @@ export default function KnowledgeBase() {
         .kb-section-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 11px}
         .kb-section-head strong{font-size:10px;letter-spacing:1.2px;color:#c7c3bd}.kb-section-head span{font-size:9px;color:#858794}
         .kb-docs{display:flex;flex-direction:column;gap:9px}
+        .kb-layout{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:16px;align-items:start}.kb-docs-wrap{min-width:0}
+        .kb-chat-panel{padding:18px;border:1px solid #4a3e2e;border-radius:11px;background:linear-gradient(145deg,#1a191e,#111218);position:sticky;top:18px}.kb-chat-panel h2{font:650 14px Manrope,sans-serif;margin:0 0 7px;color:#eeeae1}.kb-chat-panel p{font-size:10px;color:#a3a1a9;line-height:1.7;margin:0 0 13px}.kb-chat-panel textarea{width:100%;min-height:105px;resize:vertical;padding:11px;border:1px solid #393842;border-radius:8px;background:#101116;color:#eeeae1;font:11px 'DM Sans',sans-serif;line-height:1.6;outline:none}.kb-chat-panel textarea:focus{border-color:#8a7047}.kb-chat-button{width:100%;margin-top:10px;padding:10px;border:1px solid #8a7047;border-radius:8px;background:#d6ad631a;color:#e7c781;font-size:10px;display:flex;align-items:center;justify-content:center;gap:8px}.kb-chat-button:disabled{opacity:.45;cursor:not-allowed}.kb-chat-status{margin-top:11px;padding:9px;border-radius:7px;background:#101116;color:#9294a0;font-size:9px;line-height:1.6}
+
         .kb-doc{padding:14px;border:1px solid #2e2f37;border-radius:10px;background:linear-gradient(110deg,#191a20,#121319)}
         .kb-doc-top{display:flex;align-items:flex-start;gap:11px}
         .kb-file-icon{width:36px;height:36px;display:grid;place-items:center;flex:none;border-radius:9px;background:#d6ad6314;color:#d9b66e}
@@ -277,6 +281,7 @@ export default function KnowledgeBase() {
         .kb-result-top{display:flex;justify-content:space-between;gap:10px;color:#e3c27e;font-size:10px}.kb-result small{color:#898a95;font-size:9px}
         .kb-result p{font-size:10px;line-height:1.8;color:#c1c0c5;margin:10px 0 0;white-space:pre-wrap}
         .kb-empty{padding:28px 18px;text-align:center;border:1px dashed #38343b;border-radius:10px;color:#9294a0;font-size:10px;line-height:1.8}
+        @media(max-width:900px){.kb-layout{grid-template-columns:1fr}.kb-chat-panel{position:static;order:-1}}
         @media(max-width:760px){.kb-page{padding:29px 18px 22px}.kb-head{flex-direction:column}.kb-head p{max-width:310px}.kb-doc-actions{padding-left:0;flex-wrap:wrap}.kb-retention{width:100%;margin:3px 0 0}.kb-retention input{max-width:150px}.kb-search button{padding:0 11px}.kb-status{font-size:7px}}
       `}</style>
       <div className="kb-head">
@@ -311,6 +316,7 @@ export default function KnowledgeBase() {
         </div>
       </>}
 
+      <div className="kb-layout"><section className="kb-docs-wrap">
       <div className="kb-section-head"><strong>YOUR DOCUMENTS</strong><span>{documents.length} / 100 stored</span></div>
       <div className="kb-docs">
         {loading ? <div className="kb-empty"><Activity size={18}/> Loading your private documents…</div> : documents.length === 0 ? (
@@ -340,6 +346,14 @@ export default function KnowledgeBase() {
           </article>
         ))}
       </div>
-    </div>
-  );
-}
+      </section>
+      <aside className="kb-chat-panel">
+       <div className="eyebrow"><span className="eyebrow-line"/> SOURCE-GROUNDED CHAT</div>
+       <h2>Chat with your Knowledge Base</h2>
+       <p>Ask a question and Spark AI will search your private documents, retrieve relevant passages and use them as source material in a new conversation.</p>
+       <textarea value={knowledgeQuestion} onChange={event=>setKnowledgeQuestion(event.target.value)} maxLength={500} placeholder="Ask about your saved documents…" aria-label="Knowledge Base chat question"/>
+       <button className="kb-chat-button" disabled={!chatAvailable||knowledgeQuestion.trim().length<2} onClick={()=>onUsePrompt(knowledgeQuestion.trim())}>Start Knowledge Chat <BookOpen size={13}/></button>
+       <div className="kb-chat-status">{chatAvailable?"Your question will be matched against your private indexed documents. Source titles and page references are included when available.":"Chat is paused while preview safeguards are being completed. You can prepare your question here."}</div>
+      </aside>
+     </div>
+
