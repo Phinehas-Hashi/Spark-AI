@@ -1,7 +1,9 @@
 alter table spark_ai.moderation_reports
   add column if not exists retention_expires_at timestamptz;
 update spark_ai.moderation_reports
-  set retention_expires_at = created_at + interval '180 days'
+  set retention_expires_at = case when closed_at is not null
+    then least(created_at + interval '180 days', closed_at + interval '90 days')
+    else created_at + interval '180 days' end
   where retention_expires_at is null;
 create index if not exists moderation_reports_retention_idx
   on spark_ai.moderation_reports(retention_expires_at)
