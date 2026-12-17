@@ -75,7 +75,7 @@ Each portal must have independent navigation, layout and server-enforced permiss
 
 ### Personal memory and settings
 
-- [x] Settings tabs: Profile, AI Preferences, Memory, Models & Access, Usage & Limits, Privacy & Data.
+- [x] Settings tabs: Profile, AI Preferences, Memory, Notifications, Models & Access, Usage & Limits, Privacy & Data.
 - [x] User-controlled memory schema and owner-scoped CRUD actions.
 - [x] Memory off by default; add/edit/delete/clear and enable/disable controls.
 - [x] Saved memory included only when enabled and treated as untrusted context.
@@ -83,6 +83,7 @@ Each portal must have independent navigation, layout and server-enforced permiss
 - [ ] Verify memory settings and items persist after refresh.
 - [ ] Verify memory cannot cross user accounts and embedded instructions are not followed.
 - [ ] Verify profile, workspace name, default model and personalization save and reload.
+- [ ] Verify notification preferences save and reload.
 
 ### Security and quotas
 
