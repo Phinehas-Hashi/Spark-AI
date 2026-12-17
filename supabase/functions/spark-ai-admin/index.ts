@@ -40,7 +40,7 @@ Deno.serve(async(req:Request)=>{
   if(action==="list_moderation_reports"){
    if(!admin)return reply({error:"Administrator moderation access is required."},403);
    const status=typeof body.status==="string"?body.status:"";
-   if(status&&!["submitted","in_review","needs_information","escalated_to_founder","resolved","dismissed"].includes(status))return reply({error:"Invalid moderation status filter."},400);
+   if(status&&!["submitted","in_review","escalated_to_founder","resolved","dismissed"].includes(status))return reply({error:"Invalid moderation status filter."},400);
    let query=db.from("moderation_reports").select("id,reporter_uid,category,source_type,source_label,description,status,created_at,updated_at").eq("workspace_key","spark-ai").order("created_at",{ascending:true}).limit(100);
    if(status)query=query.eq("status",status);
    const {data:reports,error}=await query;if(error)throw error;
@@ -74,7 +74,7 @@ Deno.serve(async(req:Request)=>{
    if(!["in_review","needs_information","escalated_to_founder","resolved","dismissed"].includes(status))return reply({error:"Choose a valid moderation action."},400);
    if(note.length<5)return reply({error:"Add a short internal rationale (at least five characters)."},400);
    if(["resolved","dismissed"].includes(report.status))return reply({error:"This report is already closed."},409);
-   const eventType=status==="in_review"?"review_started":status==="needs_information"?"information_requested":status==="escalated_to_founder"?"escalated":status;
+   const eventType=status==="in_review"?"review_started":status==="escalated_to_founder"?"escalated":status;
    const now=new Date().toISOString();
    const {data:updated,error:ue}=await db.from("moderation_reports").update({status,updated_at:now,closed_at:["resolved","dismissed"].includes(status)?now:null}).eq("workspace_key","spark-ai").eq("id",reportId).select("id,status,updated_at,closed_at").single();
    if(ue)throw ue;
