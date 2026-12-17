@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useMemo,useState} from "react";
+import {useCallback,useEffect,useMemo,useState} from "react";
 import {Bookmark,Check,ChevronRight,Copy,Edit3,MessageSquare,Search,Trash2,X} from "lucide-react";
 import {useSparkAuth} from "@/components/auth-provider";
 type SavedItem={id:string;title:string;content:string;conversation_id:string|null;model:string|null;created_at:string;updated_at:string};
@@ -16,14 +16,14 @@ export default function SavedItems({onOpenConversation}:Props){
  const [editTitle,setEditTitle]=useState("");
  const [deleteId,setDeleteId]=useState<string|null>(null);
  const filtered=useMemo(()=>{const term=query.trim().toLowerCase();return term?items.filter(item=>(item.title+" "+item.content+" "+(item.model||"")).toLowerCase().includes(term)):items},[items,query]);
- const load=async()=>{
+ const load=useCallback(async()=>{
   if(!user){setItems([]);setLoading(false);return}
   setLoading(true);setError("");
   try{const token=await user.getIdToken();const response=await fetch("/api/saved-items",{headers:{Authorization:"Bearer "+token},cache:"no-store"});const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not load saved items.");setItems(Array.isArray(data.items)?data.items:[])}
   catch(e){setError(e instanceof Error?e.message:"Could not load saved items.")}
   finally{setLoading(false)}
- };
- useEffect(()=>{void load()},[user]);
+ },[user]);
+ useEffect(()=>{void load()},[load]);
  const copy=async(item:SavedItem)=>{try{await navigator.clipboard.writeText(item.content);setNotice("Saved response copied to clipboard.");setError("")}catch{setError("Clipboard access is unavailable. Select the response text and copy it manually.")}};
  const saveTitle=async(id:string)=>{
   if(!user||!editTitle.trim())return;setSaving(true);setError("");
