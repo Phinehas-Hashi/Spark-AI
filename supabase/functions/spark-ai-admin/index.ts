@@ -128,7 +128,7 @@ Deno.serve(async(req:Request)=>{
    if(["resolved","dismissed"].includes(report.status))return reply({error:"This report is already closed."},409);
    const eventType=status==="in_review"?"review_started":status==="escalated_to_founder"?"escalated":status;
    const now=new Date().toISOString();
-   const {data:updated,error:ue}=await db.from("moderation_reports").update({status,updated_at:now,closed_at:["resolved","dismissed"].includes(status)?now:null}).eq("workspace_key","spark-ai").eq("id",reportId).select("id,status,updated_at,closed_at").single();
+   const closed=["resolved","dismissed"].includes(status);const {data:updated,error:ue}=await db.from("moderation_reports").update({status,updated_at:now,closed_at:closed?now:null,retention_expires_at:closed?new Date(Date.now()+90*24*60*60*1000).toISOString():undefined}).eq("workspace_key","spark-ai").eq("id",reportId).select("id,status,updated_at,closed_at,retention_expires_at").single();
    if(ue)throw ue;
    const {error:ev}=await db.from("moderation_report_events").insert({workspace_key:"spark-ai",report_id:reportId,actor_uid:uid,actor_role:"admin",event_type:eventType,from_status:report.status,to_status:status,note});
    if(ev)throw ev;
