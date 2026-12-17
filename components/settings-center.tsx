@@ -1,7 +1,7 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
 import {Activity,BookOpen,BrainCircuit,Check,ChevronRight,Database,LockKeyhole,MemoryStick,ShieldCheck,SlidersHorizontal,UserRound} from "lucide-react";
-import {useSparkAuth} from "@/components/spark-auth-provider";
+import {useSparkAuth} from "@/components/auth-provider";
 import {DEFAULT_FREE_CHAT_MODEL,FREE_CHAT_MODELS} from "@/lib/spark-ai/models";
 export type Personalization={tone:string;responseStyle:string;language:string;density:string};
 export const defaultPersonalization:Personalization={tone:"balanced",responseStyle:"clear",language:"en",density:"comfortable"};
