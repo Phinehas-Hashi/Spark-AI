@@ -17,6 +17,7 @@ const tabs=[
  {id:"Profile",icon:UserRound},
  {id:"AI Preferences",icon:SlidersHorizontal},
  {id:"Memory",icon:MemoryStick},
+ {id:"Notifications",icon:Bell},
  {id:"Models & Access",icon:BrainCircuit},
  {id:"Usage & Limits",icon:Activity},
  {id:"Privacy & Data",icon:ShieldCheck}
