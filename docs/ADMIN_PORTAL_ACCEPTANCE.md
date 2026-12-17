@@ -11,7 +11,8 @@ The Administrator Portal is implemented on `design/spark-ai-workspace`. This doc
 - Usage: aggregate and per-member request/input-token/output-token counts. Prompt and conversation contents are not returned.
 - Subscription Support: read-only account entitlement view for active standard members. Shows the stored plan and AI entitlement; does not expose payment credentials or permit plan changes.
 - Support Tickets: member-submitted tickets, status filtering, ticket details, public replies, and status updates. Internal notes are not exposed in the UI.
-- Moderation: member-submitted reports, owner-only report history, administrator queue, review status workflow, internal notes, and Founder escalation. Administrators cannot inspect private conversations or apply account/platform sanctions.
+- Moderation: member-submitted reports, owner-only report history, administrator queue, review status workflow, internal notes, Founder escalation, atomic five-per-24-hour limit, and scheduled retention. Administrators cannot inspect private conversations or apply account/platform sanctions.
+- Shared Knowledge: administrator-authored resources with categories, tags, draft/published/archived lifecycle, edit-safe unpublishing, and a separate read-only published library for active Standard/Premium members. It is distinct from personal Knowledge Base documents.
 - Service Status: read-only database, identity, AI gate, and email-delivery signals.
 - Permissions: explicit display of Administrator authority boundaries.
 
@@ -49,8 +50,8 @@ The code is committed but not deployed. Do not present verification or moderatio
 - [x] Administrator moderation actions do not include suspension, role changes, quota changes, model controls, or platform enforcement. Those remain Founder-controlled.
 - [ ] Add end-to-end tests for ownership isolation, admin-role denial, forged report IDs, concurrent rate-limit attempts, and status transitions.
 - [x] User-facing disclosure explains submitted-data scope, the lack of automatic private-conversation access, and the lack of email notifications.
-- [ ] Define and implement a retention/deletion period for report descriptions and user-submitted excerpts before production use.
-- [ ] Make the five-per-24-hour limit concurrency-safe so simultaneous submissions cannot exceed the cap.
+- [x] Retention: reports expire 180 days after submission; when resolved or dismissed, the expiry is shortened to 90 days after closure. The daily retention worker deletes expired reports and cascades their event history.
+- [x] The five-per-24-hour limit is concurrency-safe: a transaction-scoped per-reporter advisory lock protects count-and-insert, and report plus submission event are created atomically.
 - [ ] Deploy Edge Functions only after clean CI and security review; no preview deployment yet.
 
 ## Acceptance checklist
@@ -102,7 +103,19 @@ The code is committed but not deployed. Do not present verification or moderatio
 - [ ] Standard/Premium users and suspended admins cannot access moderation admin APIs.
 - [ ] Admin can triage, add internal notes, resolve/dismiss, or escalate to Founder; no admin enforcement controls are exposed.
 - [ ] Internal notes and events are hidden from the reporting member.
-- [ ] Five-per-day report limit and input bounds are enforced server-side.
+- [x] Five-per-day report limit is atomic under concurrent submissions; input bounds are enforced server-side.
+- [x] Reports expire 180 days after submission or 90 days after closure, whichever is earlier; the scheduled worker removes report rows and cascaded event history.
+
+### Shared Knowledge acceptance (implementation present; tests pending)
+- [ ] Active Administrator can list all resource states and cannot be replaced by a client-supplied role or UID.
+- [ ] Administrator can create a draft with valid title, summary, category, tags and Markdown content.
+- [ ] Drafts and archived resources are not returned to member APIs, including guessed UUID requests.
+- [ ] Saving an edited published resource automatically returns it to draft and removes it from member visibility until republished.
+- [ ] Only an active Administrator with recent authentication can create, edit, publish, unpublish or archive resources.
+- [ ] Active Standard/Premium members can list and open published resources only.
+- [ ] Inactive members, suspended members, and non-members are denied; admins and Founder cannot use the member endpoint.
+- [ ] Shared Library remains separate from personal Knowledge Base documents, chunks, embeddings and storage.
+- [ ] Content limits, tag limits, category allowlist, and 100-resource listing cap are enforced.
 
 ### Support Tickets
 - [ ] Standard/Premium user can submit a ticket with validated subject, category, and message.
@@ -143,10 +156,9 @@ The code is committed but not deployed. Do not present verification or moderatio
 
 ## Not implemented — do not present as available
 
-The following module is not yet implemented:
-- Shared Knowledge Base resources and access controls.
+Shared Knowledge is implemented in code and schema but is not live until CI, security review, Edge Function deployment, and manual acceptance pass.
 
-Account verification, moderation, and support-ticket workflows are present in code but remain unavailable until their outstanding security tests, retention decisions, CI checks, Edge Function deployment, and manual acceptance are complete.
+Account verification, moderation, support tickets, and Shared Knowledge workflows remain unavailable until their outstanding security tests, retention verification, CI checks, Edge Function deployment, and manual acceptance are complete.
 
 ## Release safeguards
 
