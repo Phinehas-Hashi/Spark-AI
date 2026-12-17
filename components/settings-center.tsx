@@ -11,7 +11,7 @@ type Props={
  onDefaultModelChange:(model:string)=>void;userId:string;userEmail:string;
  onProfileNameChange:(name:string)=>void;onPersonalizationChange:(prefs:Personalization)=>void;
  onOpenHistory:()=>void;onOpenKnowledgeBase:()=>void;onOpenModelHub:()=>void;onOpenUsage:()=>void;
- usageSummary:UsageSummary|null;usageLoading:boolean;
+ usageSummary:UsageSummary|null;usageLoading:boolean;availableModelIds:string[];modelHubLoading:boolean;
 };
 const tabs=[
  {id:"Profile",icon:UserRound},
@@ -23,7 +23,7 @@ const tabs=[
  {id:"Privacy & Data",icon:ShieldCheck}
 ] as const;
 const categories=["learning","projects","tools","preferences","work","other"];
-export default function SettingsCenter({onDefaultModelChange,userId,userEmail,onProfileNameChange,onPersonalizationChange,onOpenHistory,onOpenKnowledgeBase,onOpenModelHub,onOpenUsage,usageSummary,usageLoading}:Props){
+export default function SettingsCenter({onDefaultModelChange,userId,userEmail,onProfileNameChange,onPersonalizationChange,onOpenHistory,onOpenKnowledgeBase,onOpenModelHub,onOpenUsage,usageSummary,usageLoading,availableModelIds,modelHubLoading}:Props){
  const {user}=useSparkAuth();
  const [activeTab,setActiveTab]=useState<string>("Profile");
  const [displayName,setDisplayName]=useState("");
@@ -199,13 +199,13 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
   {activeTab==="AI Preferences"&&<section className="settings-panel">
    <h2 className="panel-title">AI preferences</h2><p className="panel-description">Set the default model and the response style Spark AI should use across new conversations.</p>
    <div className="field-grid">
-    <div className="field full"><label htmlFor="spark-default-model">Default model</label><select id="spark-default-model" value={defaultModel} onChange={event=>setDefaultModel(event.target.value)}>{FREE_CHAT_MODELS.map(model=><option key={model.id} value={model.id}>{model.name} — {model.provider}</option>)}</select><small>The Model Hub checks live pricing and workspace approval before a model can be selected for chat.</small></div>
+    <div className="field full"><label htmlFor="spark-default-model">Default model</label><select id="spark-default-model" value={defaultModel} onChange={event=>setDefaultModel(event.target.value)}>{FREE_CHAT_MODELS.map(model=><option key={model.id} value={model.id} disabled={!availableModelIds.includes(model.id)}>{model.name} — {model.provider}{availableModelIds.includes(model.id)?"":" · unavailable"}</option>)}</select><small>{modelHubLoading?"Checking live pricing and workspace approval…":"Only models with verified zero input and output pricing can be selected. Blocked models remain visible for reference."}</small></div>
     <div className="field"><label htmlFor="spark-tone">Tone</label><select id="spark-tone" value={personalization.tone} onChange={event=>setPersonalization(value=>({...value,tone:event.target.value}))}><option value="balanced">Balanced</option><option value="formal">Formal</option><option value="friendly">Friendly</option><option value="direct">Direct</option><option value="creative">Creative</option></select></div>
     <div className="field"><label htmlFor="spark-response-style">Response detail</label><select id="spark-response-style" value={personalization.responseStyle} onChange={event=>setPersonalization(value=>({...value,responseStyle:event.target.value}))}><option value="clear">Clear and concise</option><option value="detailed">Detailed explanations</option><option value="step-by-step">Step by step</option></select></div>
     <div className="field"><label htmlFor="spark-language">Language</label><select id="spark-language" value={personalization.language} onChange={event=>setPersonalization(value=>({...value,language:event.target.value}))}><option value="en">English</option><option value="sw">Kiswahili</option></select></div>
     <div className="field"><label htmlFor="spark-density">Response formatting</label><select id="spark-density" value={personalization.density} onChange={event=>setPersonalization(value=>({...value,density:event.target.value}))}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select><small>Guides how compact or spacious AI responses should be.</small></div>
    </div>
-   <div className="settings-actions"><button className="settings-primary" onClick={()=>void savePreferences()} disabled={saving}>{saving?"Saving…":<><Check size={14}/> Save preferences</>}</button><button className="settings-secondary" onClick={onOpenModelHub}>Open Model Hub <ChevronRight size={13}/></button></div>
+   <div className="settings-actions"><button className="settings-primary" onClick={()=>void savePreferences()} disabled={saving||modelHubLoading||!availableModelIds.includes(defaultModel)}>{saving?"Saving…":<><Check size={14}/> Save preferences</>}</button><button className="settings-secondary" onClick={onOpenModelHub}>Open Model Hub <ChevronRight size={13}/></button></div>
   </section>}
   {activeTab==="Memory"&&<section className="settings-panel">
    <h2 className="panel-title">Personal memory</h2><p className="panel-description">Save context that you choose to reuse across conversations. Memory is off by default; nothing is added automatically.</p>
