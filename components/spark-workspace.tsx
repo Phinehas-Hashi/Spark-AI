@@ -9,6 +9,7 @@ import KnowledgeBase from "@/components/knowledge-base";
 import SettingsCenter, { defaultPersonalization } from "@/components/settings-center";
 import AIStudio from "@/components/ai-studio";
 import AIAgents from "@/components/ai-agents";
+import SavedItems from "@/components/saved-items";
 import {extractChatAttachment,type ChatAttachment} from "@/lib/knowledge/chat-attachment";
 import {DEFAULT_FREE_CHAT_MODEL,isFreeChatModel,FREE_CHAT_MODELS} from "@/lib/spark-ai/models";
 import { useChat } from "@ai-sdk/react";
@@ -18,7 +19,7 @@ import {
   Activity, ArrowUp, Bot, BookOpen, BrainCircuit, ChevronRight,
   Code2, FileText, FolderOpen, Globe2, History, Layers3, Menu, MessageSquare,
   Paperclip, Plus, Send, Settings2, Sparkles, WandSparkles, LogOut, UserRound,
-  ShieldCheck, X, Zap
+  Bookmark, ShieldCheck, X, Zap
 } from "lucide-react";
 
 const navigation: Array<{label:string;icon:LucideIcon;section:string}> = [
@@ -27,6 +28,7 @@ const navigation: Array<{label:string;icon:LucideIcon;section:string}> = [
   { label: "AI Studio", icon: WandSparkles, section: "MAIN" },
   { label: "Knowledge Base", icon: FolderOpen, section: "WORKSPACE" },
   { label: "AI Agents", icon: Bot, section: "WORKSPACE" },
+  { label: "Saved Items", icon: Bookmark, section: "WORKSPACE" },
   { label: "History", icon: History, section: "WORKSPACE" },
   { label: "Usage", icon: Activity, section: "MANAGE" },
   { label: "Settings", icon: Settings2, section: "MANAGE" }
@@ -66,6 +68,8 @@ export default function SparkWorkspace() {
   const [attachmentLoading,setAttachmentLoading]=useState(false);
   const [attachmentError,setAttachmentError]=useState("");
   const [workspaceError,setWorkspaceError]=useState("");
+  const [savedNotice,setSavedNotice]=useState("");
+  const [savedError,setSavedError]=useState("");
   const { user, loading: authLoading, configurationError } = useSparkAuth();
   const router = useRouter();
   const [privilegedCheckDone, setPrivilegedCheckDone] = useState(false);
@@ -229,6 +233,18 @@ export default function SparkWorkspace() {
     const messageText=attachedFile?`${text}${text?"\n\n":""}[Attached file: ${attachedFile.name}]\n${attachedFile.text}`:text;
     if(messageText.length>12000){setAttachmentError("The message and attachment together exceed the 12,000-character limit.");return;}
     void sendMessage({text:messageText});setPrompt("");setAttachedFile(null);setAttachmentError("");
+  };
+  const saveAssistantMessage=async(message:typeof messages[number])=>{
+    if(!user||!conversationId||message.role!=="assistant")return;
+    const content=message.parts.flatMap(part=>part.type==="text"?[part.text]:[]).join("\n").trim();
+    if(!content)return;
+    setSavedNotice("");setSavedError("");
+    try{
+      const token=await user.getIdToken(),title=content.split("\n").find(line=>line.trim())?.slice(0,120)||"Saved response";
+      const response=await fetch("/api/saved-items",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({conversationId,title,content,model:selectedModel})});
+      const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not save this response.");
+      setSavedNotice("Response saved to your Saved Items library.");
+    }catch(error){setSavedError(error instanceof Error?error.message:"Could not save this response.");}
   };
   const handleAttachment=async(file?:File)=>{
     if(!file)return;setAttachmentLoading(true);setAttachmentError("");
@@ -421,6 +437,7 @@ export default function SparkWorkspace() {
             <div role="status" style={{padding:"10px 12px",margin:"0 0 12px",border:"1px solid #51452f",borderRadius:8,background:"#d6ad630b",color:"#d7bd84",fontSize:10,lineHeight:1.6}}>{chatStatusLoading?"Checking chat availability…":chatStatusMessage}</div>
             {useKnowledgeBaseContext&&<div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,padding:"9px 12px",margin:"0 0 10px",border:"1px solid #51452f",borderRadius:8,background:"#d6ad630b",color:"#e3c47f",fontSize:10}}><span><BookOpen size={13} style={{display:"inline",verticalAlign:"middle",marginRight:6}}/>Private Knowledge Base context is enabled for this conversation.</span><button onClick={()=>setUseKnowledgeBaseContext(false)} style={{border:"1px solid #51452f",borderRadius:6,padding:"5px 8px",background:"#17181f",color:"#d8c18d"}}>Turn off</button></div>}
             {workspaceError&&<div className="chat-error" role="alert">{workspaceError}</div>}
+            {savedNotice&&<div role="status" style={{padding:"9px 11px",margin:"0 0 10px",border:"1px solid #3d664b",borderRadius:8,background:"#14251a",color:"#b8e0c3",fontSize:10}}>{savedNotice} <button onClick={()=>setActive("Saved Items")} style={{marginLeft:8,textDecoration:"underline"}}>Open Saved Items</button></div>}{savedError&&<div className="chat-error" role="alert">{savedError}</div>}
             {attachedFile&&<div style={{display:"flex",alignItems:"center",gap:8,padding:"9px 11px",margin:"0 0 10px",border:"1px solid #51452f",borderRadius:8,color:"#e3c47f",fontSize:10}}><Paperclip size={13}/><span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",maxWidth:"45%"}}>{attachedFile.name}</span><small style={{color:"#9a968d",flex:1}}>{attachedFile.text.length.toLocaleString()} characters extracted locally</small><button onClick={()=>setAttachedFile(null)} aria-label="Remove attachment"><X size={13}/></button></div>}
             {attachmentError&&<div className="chat-error" role="alert">{attachmentError}</div>}
 
@@ -434,6 +451,7 @@ export default function SparkWorkspace() {
                         ? <p key={`${message.id}-${index}`}>{part.text}</p>
                         : null)}
                     </div>
+                    {message.role==="assistant"&&<div className="message-actions"><button className="save-response" onClick={()=>void saveAssistantMessage(message)}><Bookmark size={12}/> Save response</button></div>}
                   </article>
                 ))}
                 {status === "submitted" && <div className="message-pending">Spark AI is preparing a response…</div>}
@@ -621,7 +639,7 @@ export default function SparkWorkspace() {
           </div>
         ) : active === "Settings" ? (
           <SettingsCenter onDefaultModelChange={setSelectedModel} userId={user.uid} userEmail={user.email || ""} onProfileNameChange={setProfileDisplayName} onPersonalizationChange={setPersonalization} onOpenHistory={()=>setActive("History")} onOpenKnowledgeBase={()=>setActive("Knowledge Base")} onOpenModelHub={()=>setActive("Model Hub")} onOpenUsage={()=>setActive("Usage")} usageSummary={usageSummary} usageLoading={usageLoading} />
-        ) : active === "History" ? (
+        ) : active === "Saved Items" ? (<SavedItems onOpenConversation={id=>{void openConversation(id);}} />) : active === "History" ? (
           <div className="history-page">
             <style jsx>{`
               .history-page{width:min(100%,1050px);margin:0 auto;padding:42px 42px 30px;flex:1}
