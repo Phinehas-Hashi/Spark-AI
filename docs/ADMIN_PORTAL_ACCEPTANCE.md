@@ -11,6 +11,7 @@ The Administrator Portal is implemented on `design/spark-ai-workspace`. This doc
 - Usage: aggregate and per-member request/input-token/output-token counts. Prompt and conversation contents are not returned.
 - Subscription Support: read-only account entitlement view for active standard members. Shows the stored plan and AI entitlement; does not expose payment credentials or permit plan changes.
 - Support Tickets: member-submitted tickets, status filtering, ticket details, public replies, and status updates. Internal notes are not exposed in the UI.
+- Moderation: member-submitted reports, owner-only report history, administrator queue, review status workflow, internal notes, and Founder escalation. Administrators cannot inspect private conversations or apply account/platform sanctions.
 - Service Status: read-only database, identity, AI gate, and email-delivery signals.
 - Permissions: explicit display of Administrator authority boundaries.
 
@@ -25,14 +26,31 @@ The Administrator Portal is implemented on `design/spark-ai-workspace`. This doc
 - [x] Administrator review actions require recent authentication and support in-review, request-information, approve, and reject transitions.
 - [x] User-visible reviewer feedback and metadata-only verification event/audit records.
 - [x] User and administrator APIs enforce Firebase identity, owner scoping, and active Administrator membership server-side.
-- [x] Evidence retention is scheduled for deletion 90 days after approval, rejection, or withdrawal; the existing daily retention worker removes evidence objects and metadata and records outcomes.\n- [x] Unconfirmed signed uploads are removed after 24 hours by the same daily worker; upload intent records are private and service-role-only.
+- [x] Evidence retention is scheduled for deletion 90 days after approval, rejection, or withdrawal; the existing daily retention worker removes evidence objects and metadata and records outcomes.
+- [x] Unconfirmed signed uploads are removed after 24 hours by the same daily worker; upload intent records are private and service-role-only.
 - [ ] Implement malware scanning or document an explicit risk acceptance and upload quarantine policy before production use.
 - [x] Rate limits: up to three requests per user per 24 hours, five signed upload links per user per hour, and eight evidence files per request.
 - [ ] Add signed-download flow for applicants to retrieve their own submitted files, if required by final UX.
 - [ ] End-to-end tests for cross-user denial, category mismatch, forged MIME, oversized files, expired signed uploads, admin role denial, and status transitions.
 - [ ] Deploy updated Edge Functions only after CI and static security review; no preview deployment yet.
 
-The code is committed but not deployed. Do not present verification as available to users until retention, malware policy, rate limiting, tests, Edge Function deployment, and manual acceptance are complete.
+The code is committed but not deployed. Do not present verification or moderation as live until required security tests, policy reviews, Edge Function deployment, and manual acceptance are complete.
+
+## Moderation
+
+### Workflow implementation in code — not live yet
+- [x] Private report and event tables with RLS enabled and direct `anon` / `authenticated`  access revoked.
+- [x] User Portal report form accepts a user-selected category, source type, optional excerpt, and explanation; it does not automatically read or attach private conversations.
+- [x] User report history and detail are scoped to the authenticated reporter UID; internal reviewer notes and event details are never returned to reporters.
+- [x] Administrator queue and detail expose only submitted report fields and user-provided excerpts, not conversation retrieval APIs.
+- [x] Administrator review actions require recent authentication and support in-review, needs-information, Founder escalation, resolution, and dismissal.
+- [x] Internal notes and status changes are recorded in report events and metadata-only workspace audit events.
+- [x] Rate limit: up to five reports per member per 24 hours; report description and excerpt sizes are bounded.
+- [x] Administrator moderation actions do not include suspension, role changes, quota changes, model controls, or platform enforcement. Those remain Founder-controlled.
+- [ ] Add end-to-end tests for ownership isolation, admin-role denial, forged report IDs, rate limits, and status transitions.
+- [ ] Add user-facing moderation disclosure/help guidance and final review of retention requirements for report text.
+- [ ] Deploy Edge Functions only after clean CI and security review; no preview deployment yet.
+
 ## Acceptance checklist
 
 ### Access and identity
@@ -75,7 +93,7 @@ The code is committed but not deployed. Do not present verification as available
 - [ ] Retention/deletion rules are documented and enforced before production use.
 - [ ] MIME type, size, filename, and content signature checks pass; rate limits and malware scanning/quarantine policy are implemented.
 
-### Support Tickets
+### Moderation acceptance (implementation present; tests pending)\n- [ ] Member can submit a report with valid category/source and a bounded description.\n- [ ] Member can list/retrieve only their own reports.\n- [ ] Admin queue shows only user-submitted report fields and the selected excerpt; it cannot retrieve the associated private conversation.\n- [ ] Standard/Premium users and suspended admins cannot access moderation admin APIs.\n- [ ] Admin can triage, add internal notes, resolve/dismiss, or escalate to Founder; no admin enforcement controls are exposed.\n- [ ] Internal notes and events are hidden from the reporting member.\n- [ ] Five-per-day report limit and input bounds are enforced server-side.\n\n### Support Tickets
 - [ ] Standard/Premium user can submit a ticket with validated subject, category, and message.
 - [ ] User can list only their own tickets and retrieve only their own non-internal messages.
 - [ ] User can reply only to their own ticket; closed tickets reject further replies.
