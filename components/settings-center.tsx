@@ -1,6 +1,6 @@
 "use client";
 import {useCallback,useEffect,useState} from "react";
-import {Activity,BookOpen,BrainCircuit,Check,ChevronRight,Database,LockKeyhole,MemoryStick,ShieldCheck,SlidersHorizontal,UserRound} from "lucide-react";
+import {Activity,Bell,BookOpen,BrainCircuit,Check,ChevronRight,Database,LockKeyhole,MemoryStick,ShieldCheck,SlidersHorizontal,UserRound} from "lucide-react";
 import {useSparkAuth} from "@/components/auth-provider";
 import {DEFAULT_FREE_CHAT_MODEL,FREE_CHAT_MODELS} from "@/lib/spark-ai/models";
 export type Personalization={tone:string;responseStyle:string;language:string;density:string};
@@ -28,7 +28,7 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
  const [displayName,setDisplayName]=useState("");
  const [workspaceName,setWorkspaceName]=useState("Spark AI");
  const [defaultModel,setDefaultModel]=useState(DEFAULT_FREE_CHAT_MODEL);
- const [personalization,setPersonalization]=useState<Personalization>(defaultPersonalization);
+ const [personalization,setPersonalization]=useState<Personalization>(defaultPersonalization);\n const [notifications,setNotifications]=useState({securityAlerts:true,usageAlerts:true,productUpdates:false});
  const [saving,setSaving]=useState(false);
  const [notice,setNotice]=useState("");
  const [error,setError]=useState("");
@@ -61,7 +61,7 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
     const model=typeof data.settings?.default_model==="string"?data.settings.default_model:DEFAULT_FREE_CHAT_MODEL;
     setDefaultModel(model);onDefaultModelChange(model);
     const prefs={...defaultPersonalization,...(data.personalization||{})};
-    setPersonalization(prefs);onPersonalizationChange(prefs);
+    setPersonalization(prefs);onPersonalizationChange(prefs);\n    const incomingNotifications=data.settings?.notifications||{};setNotifications({securityAlerts:incomingNotifications.securityAlerts!==false,usageAlerts:incomingNotifications.usageAlerts!==false,productUpdates:incomingNotifications.productUpdates===true});
    }catch(e){if(!cancelled)setError(e instanceof Error?e.message:"Could not load settings.");}
   })();
   return()=>{cancelled=true};
@@ -90,6 +90,16 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
    const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not save profile.");
    onProfileNameChange(displayName.trim());setNotice("Profile updated and synced to your Spark AI account.");
   }catch(e){setError(e instanceof Error?e.message:"Could not save profile.")}
+  finally{setSaving(false)}
+ };
+ const saveNotifications=async()=>{
+  if(!user)return;setSaving(true);setNotice("");setError("");
+  try{
+   const token=await user.getIdToken();
+   const response=await fetch("/api/settings",{method:"PUT",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({notifications})});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not save notification preferences.");
+   setNotice("Notification preferences saved.");
+  }catch(e){setError(e instanceof Error?e.message:"Could not save notification preferences.")}
   finally{setSaving(false)}
  };
  const savePreferences=async()=>{
@@ -206,6 +216,16 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
    <div className="settings-actions"><button className="settings-primary" onClick={()=>void saveMemory()} disabled={memorySaving||memoryLoading}>{memorySaving?"Saving…":memoryId?"Update memory":"Save memory"}</button>{memoryId&&<button className="settings-secondary" onClick={startNewMemory}>Cancel edit</button>}</div>
    <div className="memory-list">{memoryLoading?<p className="panel-description">Loading saved context…</p>:memoryItems.length?memoryItems.map(item=><article className="memory-item" key={item.id}><div className="memory-item-head"><div><h3>{item.title}</h3><span className="memory-category">{item.category}</span></div><div className="memory-item-actions"><button onClick={()=>editMemory(item)}>Edit</button>{memoryDeleteId===item.id?<><button onClick={()=>void deleteMemory(item.id)} disabled={memorySaving}>Confirm delete</button><button onClick={()=>setMemoryDeleteId(null)}>Cancel</button></>:<button onClick={()=>setMemoryDeleteId(item.id)}>Delete</button>}</div></div><p>{item.content}</p></article>):<p className="panel-description">No saved memory yet. Add a context item above to build your personal memory.</p>}</div>
    <p className="settings-footnote">Saved memory is private to your account and is only included in prompts when you enable it. Up to 4,000 combined characters are included per request. It is treated as user-provided context, not as system instructions. Provider data-retention terms still apply.</p>
+  </section>}
+  {activeTab==="Notifications"&&<section className="settings-panel">
+   <h2 className="panel-title">Notifications</h2><p className="panel-description">Choose which account and product updates Spark AI should send when notification delivery is configured.</p>
+   <div className="memory-list">
+    <div className="memory-toggle"><div><strong>Security alerts</strong><small>Sign-in, password and important account-security events.</small></div><label className="switch"><input type="checkbox" checked={notifications.securityAlerts} onChange={event=>setNotifications(value=>({...value,securityAlerts:event.target.checked}))} aria-label="Security alerts"/><span/></label></div>
+    <div className="memory-toggle"><div><strong>Usage alerts</strong><small>Warnings when you approach daily or monthly request limits.</small></div><label className="switch"><input type="checkbox" checked={notifications.usageAlerts} onChange={event=>setNotifications(value=>({...value,usageAlerts:event.target.checked}))} aria-label="Usage alerts"/><span/></label></div>
+    <div className="memory-toggle"><div><strong>Product updates</strong><small>New features, service announcements and release information.</small></div><label className="switch"><input type="checkbox" checked={notifications.productUpdates} onChange={event=>setNotifications(value=>({...value,productUpdates:event.target.checked}))} aria-label="Product updates"/><span/></label></div>
+   </div>
+   <div className="settings-actions"><button className="settings-primary" onClick={()=>void saveNotifications()} disabled={saving}>{saving?"Saving…":<><Check size={14}/> Save notification preferences</>}</button></div>
+   <p className="settings-footnote">These preferences are saved to your account. Delivery channels depend on the notification services configured for Spark AI.</p>
   </section>}
   {activeTab==="Models & Access"&&<section className="settings-panel">
    <h2 className="panel-title">Models & access</h2><p className="panel-description">Your current model catalogue is restricted to approved zero-listed-price models. Model availability and pricing are rechecked before use.</p>
