@@ -17,7 +17,7 @@ Deno.serve(async(req:Request)=>{
  const db=createClient(url,secret,opts as Parameters<typeof createClient>[2]);
  let body:Record<string,unknown>;try{const raw=await req.text();if(raw.length>12000)return reply({error:"Request too large."},413);body=JSON.parse(raw);if(!body||typeof body!=="object"||Array.isArray(body))return reply({error:"Invalid request."},400)}catch{return reply({error:"Invalid JSON request."},400)}
  const action=typeof body.action==="string"?body.action:"";
- const freshAuthActions=["create_invitation","revoke_invitation","revoke_own_invitation","set_member_status","change_member_role","remove_member","list_audit","set_platform_controls","request_ownership_transfer","respond_ownership_transfer"];
+ const freshAuthActions=["reply_support_ticket","set_support_ticket_status","create_invitation","revoke_invitation","revoke_own_invitation","set_member_status","change_member_role","remove_member","list_audit","set_platform_controls","request_ownership_transfer","respond_ownership_transfer"];
  const authTime=typeof claims.auth_time==="number"?claims.auth_time:0;
  if(freshAuthActions.includes(action)&&(!authTime||Date.now()/1000-authTime>1800))return reply({error:"Confirm your identity again through the private access page before this privileged operation."},401);
  try{
@@ -36,6 +36,45 @@ Deno.serve(async(req:Request)=>{
    return reply({accepted:true,member:data.member});
   }
   if(!active||(!founder&&!admin))return reply({error:"Workspace administration access is required."},403);
+  if(action==="list_support_tickets"){
+   const status=typeof body.status==="string"?body.status:"";
+   if(status&&!["open","in_progress","waiting_on_user","resolved","closed"].includes(status))return reply({error:"Invalid ticket status filter."},400);
+   let query=db.from("support_tickets").select("id,owner_uid,subject,category,status,created_at,updated_at,last_message_at").eq("workspace_key","spark-ai").order("updated_at",{ascending:false}).limit(100);
+   if(status)query=query.eq("status",status);
+   const {data:tickets,error}=await query;if(error)throw error;
+   const uids=[...new Set((tickets??[]).map(x=>x.owner_uid))];let members:unknown[]=[];
+   if(uids.length){const {data,error:me}=await db.from("workspace_members").select("member_uid,email,display_name,role,status").eq("workspace_key","spark-ai").in("member_uid",uids);if(me)throw me;members=data??[];}
+   return reply({tickets:(tickets??[]).map(t=>({...t,member:(members as Array<{member_uid:string}>).find(m=>m.member_uid===t.owner_uid)??null}))});
+  }
+  if(action==="get_support_ticket"){
+   const ticketId=typeof body.ticketId==="string"?body.ticketId:"";if(!/^[0-9a-f-]{36}$/i.test(ticketId))return reply({error:"Invalid support ticket."},400);
+   const {data:ticket,error:te}=await db.from("support_tickets").select("id,owner_uid,subject,category,status,created_at,updated_at,last_message_at").eq("id",ticketId).eq("workspace_key","spark-ai").maybeSingle();
+   if(te)throw te;if(!ticket)return reply({error:"Support ticket not found."},404);
+   const [{data:member,error:me},{data:messages,error:msgError}]=await Promise.all([
+    db.from("workspace_members").select("member_uid,email,display_name,role,status").eq("workspace_key","spark-ai").eq("member_uid",ticket.owner_uid).maybeSingle(),
+    db.from("support_ticket_messages").select("id,author_uid,author_role,body,is_internal,created_at").eq("ticket_id",ticketId).eq("owner_uid",ticket.owner_uid).order("created_at",{ascending:true}).limit(150)
+   ]);
+   if(me)throw me;if(msgError)throw msgError;return reply({ticket,member,messages:messages??[]});
+  }
+  if(action==="reply_support_ticket"){
+   const ticketId=typeof body.ticketId==="string"?body.ticketId:"",message=typeof body.message==="string"?body.message.trim():"",internal=body.internal===true;
+   if(!/^[0-9a-f-]{36}$/i.test(ticketId)||message.length<1||message.length>10000)return reply({error:"Provide a valid ticket and message (up to 10,000 characters)."},400);
+   const {data:ticket,error:te}=await db.from("support_tickets").select("id,owner_uid,status").eq("id",ticketId).eq("workspace_key","spark-ai").maybeSingle();
+   if(te)throw te;if(!ticket)return reply({error:"Support ticket not found."},404);if(ticket.status==="closed"&&!internal)return reply({error:"Reopen the ticket before sending a public reply."},409);
+   const {error:me}=await db.from("support_ticket_messages").insert({ticket_id:ticketId,owner_uid:ticket.owner_uid,author_uid:uid,author_role:founder?"founder":"admin",body:message,is_internal:internal});
+   if(me)throw me;
+   if(!internal){const {error:ue}=await db.from("support_tickets").update({status:"waiting_on_user",updated_at:new Date().toISOString(),last_message_at:new Date().toISOString()}).eq("id",ticketId).eq("workspace_key","spark-ai");if(ue)throw ue;}
+   const {error:ae}=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,target_uid:ticket.owner_uid,action:internal?"support_ticket_internal_note_added":"support_ticket_replied",metadata:{ticket_id:ticketId}});
+   if(ae)throw ae;return reply({sent:true,internal});
+  }
+  if(action==="set_support_ticket_status"){
+   const ticketId=typeof body.ticketId==="string"?body.ticketId:"",status=typeof body.status==="string"?body.status:"";
+   if(!/^[0-9a-f-]{36}$/i.test(ticketId)||!["open","in_progress","waiting_on_user","resolved","closed"].includes(status))return reply({error:"Provide a valid ticket and status."},400);
+   const {data:updated,error}=await db.from("support_tickets").update({status,updated_at:new Date().toISOString()}).eq("id",ticketId).eq("workspace_key","spark-ai").select("id,status,updated_at").maybeSingle();
+   if(error)throw error;if(!updated)return reply({error:"Support ticket not found."},404);
+   const {error:ae}=await db.from("workspace_audit_log").insert({workspace_key:"spark-ai",actor_uid:uid,action:"support_ticket_status_changed",metadata:{ticket_id:ticketId,status}});
+   if(ae)throw ae;return reply({ticket:updated});
+  }
   if(action==="get_workspace"){
    const {data:members,error}=await db.from("workspace_members").select("member_uid,email,display_name,role,status,created_at,updated_at").eq("workspace_key","spark-ai").order("created_at");if(error)throw error;
    let invitations:unknown[]=[];let platformOverview:Record<string,unknown>|null=null;let platformControls:Record<string,unknown>|null=null;let ownershipRequests:unknown[]=[];let providerConnections:unknown[]=[];let adminOverview:Record<string,unknown>|null=null;
