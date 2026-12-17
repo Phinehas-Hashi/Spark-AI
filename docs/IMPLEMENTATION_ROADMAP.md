@@ -125,6 +125,8 @@ Each portal must have independent navigation, layout and server-enforced permiss
 - [x] Read-only Service Status panel.
 - [x] Service Status AI gate now reflects environment enablement, workspace override, and emergency lockdown.
 - [x] Read-only subscription entitlement support for active standard members; no payment or plan mutation.
+- [x] Support ticket foundation: private RLS-protected schema, user submission/replies, administrator queue, public responses, and status workflow. Code is committed; Edge Functions are not yet deployed.
+- [x] User Portal Support Center navigation and ticket interface added; requires targeted manual retest because it was added after Portal 1 acceptance.
 - [x] Explicit permission-boundary page.
 - [x] Server-side active-role checks and recent authentication for privileged operations.
 - [x] Acceptance plan and security checklist: `docs/ADMIN_PORTAL_ACCEPTANCE.md`.
@@ -132,7 +134,7 @@ Each portal must have independent navigation, layout and server-enforced permiss
 ### Not yet implemented
 - [ ] Account verification requests and review workflow.
 - [ ] Moderation reports and case management.
-- [ ] Support tickets, replies, and user-facing submission/status flow.
+- [ ] Support ticket end-to-end acceptance tests, Edge Function deployment, and security review.
 - [ ] Shared Knowledge Base resources and access controls.
 - [ ] Final admin acceptance tests and static security review.
 - [ ] Deno Edge Function type-check and Next.js CI on the final Portal 2 commit.
