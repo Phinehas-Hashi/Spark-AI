@@ -27,7 +27,7 @@ export const FREE_CHAT_MODELS = [
     capabilities: ["Reasoning", "Coding", "Tool use", "Structured output"],
     contextWindow: 1_048_576,
     maxOutputTokens: 131_072,
-    dataNotice: "Free contributor terms allow prompts and outputs to be used to improve models.",
+    dataNotice: "Provider does not advertise zero-data-retention or no-training protections; treat prompts and outputs as potentially retained and used for improvement.",
   },
   {
     id: "stealth/glyph-cluster",
