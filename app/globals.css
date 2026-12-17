@@ -153,3 +153,7 @@ button{color:inherit;cursor:pointer}
 .auth-error{font-size:10px;color:#efaaaa;line-height:1.5;overflow-wrap:anywhere}.auth-loading{color:#cbb17d;font-size:12px}.top-avatar{border:0;cursor:pointer}
 
 .app-shell[data-density="compact"] .nav-group{margin-bottom:16px}.app-shell[data-density="compact"] .nav-item{height:33px;margin:1px 0}.app-shell[data-density="compact"] .new-chat{height:38px;margin-bottom:20px}
+
+.message-actions{display:flex;justify-content:flex-end;margin-top:8px}
+.save-response{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid #3b3b44;border-radius:7px;background:#1a1b22;color:#b9b6ae;font-size:9px;cursor:pointer;transition:border-color .2s ease,color .2s ease}
+.save-response:hover{border-color:#705b3b;color:#e5c27e}
