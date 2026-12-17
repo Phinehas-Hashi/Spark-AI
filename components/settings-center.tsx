@@ -205,7 +205,7 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
    </div>
    <div className="settings-actions"><button className="settings-primary" onClick={()=>void saveMemory()} disabled={memorySaving||memoryLoading}>{memorySaving?"Saving…":memoryId?"Update memory":"Save memory"}</button>{memoryId&&<button className="settings-secondary" onClick={startNewMemory}>Cancel edit</button>}</div>
    <div className="memory-list">{memoryLoading?<p className="panel-description">Loading saved context…</p>:memoryItems.length?memoryItems.map(item=><article className="memory-item" key={item.id}><div className="memory-item-head"><div><h3>{item.title}</h3><span className="memory-category">{item.category}</span></div><div className="memory-item-actions"><button onClick={()=>editMemory(item)}>Edit</button>{memoryDeleteId===item.id?<><button onClick={()=>void deleteMemory(item.id)} disabled={memorySaving}>Confirm delete</button><button onClick={()=>setMemoryDeleteId(null)}>Cancel</button></>:<button onClick={()=>setMemoryDeleteId(item.id)}>Delete</button>}</div></div><p>{item.content}</p></article>):<p className="panel-description">No saved memory yet. Add a context item above to build your personal memory.</p>}</div>
-   <p className="settings-footnote">Saved memory is private to your account and is only included in prompts when you enable it. It is treated as user-provided context, not as system instructions. Provider data-retention terms still apply.</p>
+   <p className="settings-footnote">Saved memory is private to your account and is only included in prompts when you enable it. Up to 4,000 combined characters are included per request. It is treated as user-provided context, not as system instructions. Provider data-retention terms still apply.</p>
   </section>}
   {activeTab==="Models & Access"&&<section className="settings-panel">
    <h2 className="panel-title">Models & access</h2><p className="panel-description">Your current model catalogue is restricted to approved zero-listed-price models. Model availability and pricing are rechecked before use.</p>
@@ -225,6 +225,7 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
   </section>}
   {activeTab==="Privacy & Data"&&<section className="settings-panel">
    <h2 className="panel-title">Privacy & data</h2><p className="panel-description">Manage your stored conversations, saved documents and personal memory.</p>
+   {memoryError&&<div className="settings-error" role="alert">{memoryError}</div>}{memoryNotice&&<div className="settings-notice" role="status">{memoryNotice}</div>}
    <div className="shortcut-grid">
     <button className="shortcut" onClick={onOpenHistory}><span><Database size={16}/> Conversation history</span><ChevronRight size={15}/></button>
     <button className="shortcut" onClick={onOpenKnowledgeBase}><span><BookOpen size={16}/> Knowledge Base files</span><ChevronRight size={15}/></button>
