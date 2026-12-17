@@ -122,6 +122,7 @@ Deno.serve(async(req:Request)=>{
     if(!sufficient)return reply({error:"Required supporting evidence is missing for this verification category."},409);
    }
    const now=new Date().toISOString(),update:Record<string,unknown>={status,reviewer_uid:uid,reviewer_note:status==="in_review"?null:reviewerNote,updated_at:now};
+   if(status==="approved"||status==="rejected")update.retention_expires_at=new Date(Date.now()+90*24*60*60*1000).toISOString();
    if(status==="approved"||status==="rejected")update.reviewed_at=now;
    const {data:updated,error}=await db.from("verification_requests").update(update).eq("id",requestId).eq("workspace_key","spark-ai").select("id,status,reviewer_note,updated_at,reviewed_at").single();if(error)throw error;
    const eventType=status==="in_review"?"review_started":status==="needs_information"?"information_requested":status;
