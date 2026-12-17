@@ -197,7 +197,7 @@ export default function SparkWorkspace() {
   },[user]);
 
   useEffect(() => {
-    if (!user || active !== "Model Hub") return;
+    if (!user || !["Model Hub","Workspace"].includes(active)) return;
     let cancelled = false;
     async function loadModelHub() {
       setModelHubLoading(true); setModelHubError("");
@@ -206,7 +206,7 @@ export default function SparkWorkspace() {
         const response = await fetch("/api/models", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
         const data = await response.json();
         if (!response.ok) throw new Error(typeof data.error === "string" ? data.error : "Live model pricing could not be verified.");
-        if (!cancelled) { setModelHub(Array.isArray(data.models) ? data.models : []); setModelHubCheckedAt(data.catalogueCheckedAt || ""); setModelHubNotice(typeof data.providerNotice==="string"?data.providerNotice:""); }
+        if (!cancelled) { const models=Array.isArray(data.models)?data.models:[];setModelHub(models);setModelHubCheckedAt(data.catalogueCheckedAt||"");setModelHubNotice(typeof data.providerNotice==="string"?data.providerNotice:"");setSelectedModel(current=>models.some((model:{id:string;priceStatus:string})=>model.id===current&&model.priceStatus==="verified-zero")?current:(data.defaultModel||DEFAULT_FREE_CHAT_MODEL)); }
       } catch (e) {
         if (!cancelled) { setModelHub([]); setModelHubNotice(""); setModelHubError(e instanceof Error ? e.message : "Could not load the model catalogue."); }
       } finally { if (!cancelled) setModelHubLoading(false); }
@@ -408,7 +408,7 @@ export default function SparkWorkspace() {
             <div className="model-row">
               <label className="model-select model-static" style={{display:"flex",alignItems:"center",gap:10}}>
                 <span className="model-symbol"><Sparkles size={14} /></span>
-                <span className="model-text"><small>SELECTED MODEL</small><strong><select aria-label="Choose free AI model" value={selectedModel} onChange={e=>setSelectedModel(e.target.value)} style={{maxWidth:220,background:"transparent",border:0,color:"inherit",font:"inherit",outline:"none"}}><option value="nvidia/nemotron-3.5-lightning-free">Nemotron 3.5 Lightning</option><option value="recursive/flint-v1.1">Flint v1.1</option><option value="reflection/beam-contributor">Beam 1.0 Contributor</option><option value="stealth/glyph-cluster">Glyph Cluster</option><option value="subquadratic/subq-savant-1.4">SubQ Savant 1.4</option></select></strong></span>
+                <span className="model-text"><small>SELECTED MODEL</small><strong><select aria-label="Choose approved free AI model" value={selectedModel} disabled={modelHubLoading||!modelHub.some(model=>model.priceStatus==="verified-zero")} onChange={e=>setSelectedModel(e.target.value)} style={{maxWidth:220,background:"transparent",border:0,color:"inherit",font:"inherit",outline:"none"}}>{modelHub.filter(model=>model.priceStatus==="verified-zero").map(model=><option key={model.id} value={model.id}>{model.name}</option>)}{!modelHub.length&&<option value={selectedModel}>Checking approved models…</option>}</select></strong></span>
               </label>
               <span className="routing-note"><Zap size={13} /> Zero-listed-price models only</span>
             </div>
@@ -468,7 +468,7 @@ export default function SparkWorkspace() {
               <section className="workspace-side-card">
                <p className="workspace-side-title">ACTIVE MODEL</p>
                <div className="side-model"><span className="side-model-icon"><Sparkles size={16}/></span><span><strong>{FREE_CHAT_MODELS.find(model=>model.id===selectedModel)?.name||"Spark AI Model"}</strong><small>{FREE_CHAT_MODELS.find(model=>model.id===selectedModel)?.provider||"Approved catalogue"}</small></span></div>
-               <div className="side-status"><span className="side-status-dot"/>{chatAvailable?"Ready when chat is enabled for this workspace":"Chat paused · safeguards active"}</div>
+               <div className="side-status"><span className="side-status-dot"/>{chatAvailable?"Chat available":"Chat paused · safeguards active"}</div>
                <button className="side-link" onClick={()=>setActive("Model Hub")}>Explore all five models <ChevronRight size={13}/></button>
               </section>
               <section className="workspace-side-card">
