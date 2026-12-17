@@ -58,6 +58,7 @@ This matrix is the release gate for the Administrator Portal and its associated 
 | MOD-09 | Admin resolves/dismisses/escalates | Allowed transitions only; audit metadata excludes report body | Static review complete; E2E pending |
 | MOD-10 | Retention worker processes expired reports | Deletes report and cascaded event history | Worker code added; scheduled execution test pending |
 | MOD-11 | Retention deadline | 180 days after submission or 90 days after closure, whichever comes first | Schema/function verified; worker execution pending |
+| MOD-12 | Status transition, event and audit write | All three occur in one transaction; closed reports cannot be reopened | Rollback-only SQL test passed, including from/to status, audit count and closed-state rejection |
 
 ## Account Verification
 
