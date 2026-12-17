@@ -45,10 +45,10 @@ The code is committed but not deployed. Do not present verification or moderatio
 - [x] User report history and detail are scoped to the authenticated reporter UID; internal reviewer notes and event details are never returned to reporters.
 - [x] Administrator queue and detail expose only submitted report fields and user-provided excerpts, not conversation retrieval APIs.
 - [x] Administrator review actions require recent authentication and support in-review, Founder escalation, resolution, and dismissal.
-- [x] Internal notes and status changes are recorded in report events and metadata-only workspace audit events.
+- [x] Internal notes and status transitions are recorded in report events; status, event and metadata-only audit writes are transactional.
 - [x] Rate limit: up to five reports per member per 24 hours; report description and excerpt sizes are bounded.
 - [x] Administrator moderation actions do not include suspension, role changes, quota changes, model controls, or platform enforcement. Those remain Founder-controlled.
-- [ ] Add end-to-end tests for ownership isolation, admin-role denial, forged report IDs, concurrent rate-limit attempts, and status transitions.
+- [ ] Add end-to-end tests for ownership isolation, admin-role denial, forged report IDs, concurrent HTTP rate-limit attempts, and status transitions. Rollback-only SQL tests for atomic report creation/limits and atomic status/event/audit transitions have passed.
 - [x] User-facing disclosure explains submitted-data scope, the lack of automatic private-conversation access, and the lack of email notifications.
 - [x] Retention: reports expire 180 days after submission or 90 days after resolution/dismissal, whichever comes first. The daily retention worker deletes expired reports and cascades their event history.
 - [x] The five-per-24-hour limit is concurrency-safe: a transaction-scoped per-reporter advisory lock protects count-and-insert, and report plus submission event are created atomically.
