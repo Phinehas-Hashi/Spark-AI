@@ -337,7 +337,11 @@ Deno.serve(async(req:Request)=>{
    return reply({platformControls:data});
   }
   if(action==="list_audit"){
-   if(!founder)return reply({error:"Only the Founder can view the workspace audit log."},403);const r=await db.from("workspace_audit_log").select("id,actor_uid,action,target_uid,metadata,created_at").eq("workspace_key","spark-ai").order("created_at",{ascending:false}).limit(100);if(r.error)throw r.error;return reply({events:r.data??[]});
+   if(!founder)return reply({error:"Only the Founder can view the workspace audit log."},403);
+   const page=typeof body.page==="number"&&Number.isInteger(body.page)&&body.page>=1&&body.page<=1000?body.page:1;
+   const {data,error}=await db.from("workspace_audit_log").select("id,actor_uid,action,target_uid,metadata,created_at").eq("workspace_key","spark-ai").order("created_at",{ascending:false}).order("id",{ascending:false}).range((page-1)*100,page*100-1);
+   if(error)throw error;
+   const events=data??[];return reply({events,page,hasMore:events.length===100});
   }
   return reply({error:"Unknown administration operation."},400);
  }catch(e){console.error("Spark AI admin operation failed",e instanceof Error?e.message:"unknown");return reply({error:"Spark AI administration request failed."},500)}
