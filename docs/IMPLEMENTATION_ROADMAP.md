@@ -17,8 +17,8 @@
 
 Three independent portals share a secure backend:
 1. User Portal — public product experience. **Accepted by the user on 17 December 2026.**
-2. Administrator Portal — private operational management. **Current implementation priority.**
-3. Founder Portal — private executive governance. Not started; remains deferred until Portal 2 is accepted.
+2. Administrator Portal — private operational management. **Accepted by the user on 18 December 2026 after manual testing.**
+3. Founder Portal — private executive governance. **Current implementation priority.**
 
 Each portal must have independent navigation, layout and server-enforced permissions. No portal may trust browser-supplied roles.
 
@@ -113,7 +113,7 @@ Each portal must have independent navigation, layout and server-enforced permiss
 
 ## Portal 2 — Administrator Portal
 
-**Status: IN PROGRESS.** Core implementation is committed on `design/spark-ai-workspace`; no preview deployment has been created for this portal.
+**Status: ACCEPTED by the user on 18 December 2026.** The user reports that all Administrator Portal modules and workflows were manually tested and are working. The existing preview was used for acceptance. Do not reopen Portal 2 unless a regression is reported.
 
 ### Implemented
 - [x] Dedicated responsive Administrator Portal.
@@ -196,7 +196,7 @@ Administrator quotas remain 100 daily and 2,000 monthly. The chat gate remains d
 
 ## Portal 3 — Founder Portal
 
-**Status: deferred. Do not begin until Portal 2 is accepted.**
+**Status: ACTIVE.** Portal 2 was accepted by the user on 18 December 2026. Repository inspection found an existing `components/founder-center.tsx` implementation with nine sections and Founder-specific service actions. The component was not previously connected to the private-access identity gate. Commit `d5ff79a` now renders FounderCenter only after the signed-in account has been confirmed as Founder; Administrator accounts continue to render AdminPortal. This is the first integration step, not full Portal 3 acceptance.
 
 Planned sections:
 - Executive Overview
@@ -217,6 +217,18 @@ Planned sections:
 
 Founder personal request quota is unlimited, while global token and emergency protections remain in force.
 
+### Existing implementation to audit
+- [x] Connect the verified Founder identity gate to the existing Founder Control Centre (commit `d5ff79a`).
+- [ ] Audit all nine existing sections and every action against the current Edge Function authorization rules.
+- [ ] Review Founder-only ownership, role governance, model policy, provider controls, platform controls, release gates and audit-log actions.
+- [ ] Expand the existing navigation and experience to the complete approved executive scope without duplicating existing controls.
+- [ ] Implement and test any missing backend operations before exposing their controls.
+- [ ] Verify every dashboard metric is sourced from real data; never use fabricated financial/cost figures.
+- [ ] Complete role isolation, recent-authentication, audit, mobile and regression acceptance tests.
+- [ ] Run typecheck, lint, production build and Edge Function checks on the final Portal 3 commit.
+- [ ] Update documentation and obtain explicit manual acceptance before creating a Portal 3 preview.
+
+
 ## Model catalogue and provider policy
 
 Approved model IDs:
@@ -231,8 +243,8 @@ The catalogue must be checked against live provider availability and zero input/
 ## Current release gate
 
 - Portal 1 User Portal is accepted by the user; its manual tests passed on the single preview deployment.
-- Portal 2 Administrator Portal is in progress; its latest implementation is not yet accepted or preview-tested.
-- Portal 3 Founder Portal has not started.
+- Portal 2 Administrator Portal is accepted by the user on 18 December 2026.
+- Portal 3 Founder Portal is active; integration has begun but implementation and acceptance remain incomplete.
 - PR #1 remains open and draft; do not merge without explicit approval.
 - Do not create a Portal 2 preview deployment until implementation, CI, static review, and acceptance preparation are complete.
 - Chat remains disabled. Paid models, paid fallbacks, external execution, and provider activation remain blocked.
