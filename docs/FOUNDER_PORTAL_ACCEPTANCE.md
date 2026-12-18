@@ -1,0 +1,157 @@
+# Spark AI — Founder Portal implementation and acceptance
+
+**Status:** ACTIVE IMPLEMENTATION. Portal 2 was accepted by the user on 18 December 2026. Founder Portal has not been accepted or deployed as a separate preview.
+
+## Product objective
+
+A dedicated executive command centre for the verified Founder. It is separate from the User and Administrator portals, uses server-enforced Founder authorization, and provides accurate operational visibility and explicit governance controls. The approved visual direction is charcoal-black with refined gold and violet accents.
+
+## Access and isolation
+
+- Entry remains behind the existing private-access gate and supported Firebase reauthentication.
+- Only an active `founder` workspace membership may load Founder data or invoke Founder operations.
+- Active Administrators retain the Administrator Portal and must receive 403 from Founder-only actions.
+- Standard/Premium members, suspended accounts and unauthenticated requests must be denied.
+- Never trust browser-supplied role, UID, workspace key or entitlement.
+- Privileged mutations require recent authentication and must write metadata-only audit events.
+- Founder session sign-out and Firebase token-revocation limitations must be documented accurately; client sign-out alone does not revoke a copied ID token.
+- Founder authority must not be granted by any Administrator action.
+
+## Executive navigation target
+
+1. Executive Overview
+2. Platform Governance
+3. Model Control Centre
+4. Provider Management
+5. User & Administrator Management
+6. Subscription Management
+7. Quota & Usage Control
+8. AI Studio Governance
+9. Knowledge Centre Governance
+10. Agents & Automation Governance
+11. Security Centre
+12. Audit & Compliance
+13. Financial & Cost Control
+14. System Configuration
+15. Release & Deployment
+
+The repository already contains `components/founder-center.tsx` with nine existing sections: Overview, Ownership, Members, Invitations, Model governance, Platform operations, Security, Release gates and Audit log. These are an existing foundation, not proof that all 15 target modules are implemented. Audit and extend the current implementation rather than duplicating working controls.
+
+## Functional requirements
+
+### Executive Overview
+- Real workspace membership, administrator, invitation, model and usage metrics.
+- Today, month and rolling 30-day request/token summaries where the service provides them.
+- Clear data freshness, unavailable and error states.
+- No invented revenue, cost, uptime, model-performance or user-growth figures.
+
+### Governance and ownership
+- Founder ownership and controlled two-party ownership transfer only where the existing backend enforces both parties, recent authentication, expiry and audit.
+- Never expose a bypass that allows an Administrator or a nominated member to self-promote.
+- Display immutable ownership/recovery limitations clearly.
+
+### Models and providers
+- Show the approved five-model catalogue and live zero-price verification status.
+- Model activation and policy changes must be server-enforced and audited.
+- Provider credentials must never be returned to the browser or written to logs/audit metadata.
+- No paid model, paid fallback or provider activation without separate explicit user approval.
+- Provider connection status must distinguish configured, verified, disabled and unavailable states.
+
+### Members, invitations and subscriptions
+- Founder-only member role/status governance, including the immutable Founder account.
+- Invitations may assign only supported roles; no duplicate or self-escalation paths.
+- Subscription views must use authoritative entitlement records; no fabricated payment/revenue data.
+- Any subscription mutation must be separately specified, authorized, audited and tested before a control is shown.
+
+### Quotas and platform controls
+- Founder personal request quota remains unlimited, subject to global safety and emergency controls.
+- Global and per-role limits are read from the authoritative service.
+- Emergency lockdown and chat gates remain closed unless explicitly approved.
+- A UI toggle is not evidence of successful activation; show server-confirmed state and audit result.
+
+### AI Studio, Knowledge and Agents
+- Govern existing workflows and resources; do not imply execution or deployment where it remains disabled.
+- No arbitrary code execution, external agent actions, or provider calls while activation gates are closed.
+- Shared Knowledge remains distinct from personal Knowledge Base documents.
+
+### Security, audit and release
+- Security posture is evidence-based and must identify known limitations.
+- Audit records are metadata-only, paginated, and read-only to the Founder UI.
+- Release gates show CI, preview, migration and Edge Function states from authoritative sources.
+- Production deployment, branch merge, chat activation, paid services and provider activation remain separate approval gates.
+
+### Financial and cost visibility
+- Display only verifiable billing or usage evidence available through connected systems.
+- If Vercel/provider billing data is unavailable, say so; do not estimate or fabricate currency values.
+- No paid budget or subscription is to be created.
+
+## Existing backend action audit
+
+Before adding or exposing any action, inspect its exact handler in `supabase/functions/spark-ai-admin/index.ts` and related SQL/RPC. Confirm:
+- Founder-only role guard and active membership check.
+- Recent-authentication requirement for sensitive actions.
+- Input validation, target ownership and allowed state transitions.
+- Transactional mutation plus metadata-only audit where required.
+- No secret, prompt, conversation, personal-memory or private Knowledge Base leakage.
+- Correct behavior for Administrator, member, suspended and unauthenticated callers.
+
+## Acceptance checklist
+
+### Identity and role isolation
+- [ ] Verified active Founder enters Founder Portal after reauthentication.
+- [ ] Administrator enters only Administrator Portal.
+- [ ] Standard and Premium users cannot enter Founder Portal.
+- [ ] Suspended Founder cannot load Founder data or invoke actions.
+- [ ] Unauthenticated requests receive 401; non-Founder requests receive 403.
+- [ ] Forged UID, role, workspace key and entitlement are ignored/rejected.
+- [ ] Stale authentication is rejected for privileged mutations.
+- [ ] Sign-out/replayed-token behavior is documented and tested against the known Firebase revocation limitation.
+
+### Navigation and responsive UX
+- [ ] All 15 target sections are implemented or explicitly documented as intentionally unavailable.
+- [ ] Vertical, independently scrollable navigation with logout fixed at the bottom.
+- [ ] Mobile navigation works without horizontal page scrolling.
+- [ ] Desktop, tablet and Android layouts are reviewed.
+- [ ] Every visible control has a real action; no demo or placeholder screens.
+- [ ] Loading, empty, error, success and disabled states are consistent.
+- [ ] Keyboard focus, accessible labels and reduced-motion behavior are reviewed.
+
+### Governance and data integrity
+- [ ] Founder ownership cannot be changed by Administrator or member.
+- [ ] Ownership transfer requires current Founder initiation and nominee acceptance.
+- [ ] Member role/status changes are server-authorized and audited.
+- [ ] Founder cannot remove or demote their own sole owner identity through an unsafe path.
+- [ ] Invitation role assignment is constrained and acceptance is verified.
+- [ ] All dashboard metrics match authoritative backend data.
+
+### Models, providers and platform
+- [ ] Five model catalogue entries and zero-price checks are accurate.
+- [ ] Paid models and fallbacks remain blocked.
+- [ ] Provider secrets never reach client payloads, logs or audit metadata.
+- [ ] Model/provider changes require recent auth and audit.
+- [ ] Chat remains disabled until separately approved.
+- [ ] Emergency lockdown and global quotas are enforced server-side.
+- [ ] No external execution or provider request occurs while gates are closed.
+
+### Audit, financial and release
+- [ ] Audit log is paginated, read-only and metadata-only.
+- [ ] Security panel identifies known limitations accurately.
+- [ ] Release status matches actual CI/deployment/migration evidence.
+- [ ] Financial panel never displays fabricated revenue or costs.
+- [ ] No paid service or spend is activated.
+
+### Regression and release gates
+- [ ] Administrator Portal remains unchanged and accepted.
+- [ ] User Portal routes and role isolation remain intact.
+- [ ] GitHub Actions typecheck, lint and production build pass on final commit.
+- [ ] Deno checks pass for every changed Edge Function.
+- [ ] Static security review covers all changed APIs, Edge Functions, SQL and RLS.
+- [ ] Manual acceptance is completed on the approved preview.
+- [ ] User explicitly accepts Portal 3 before merge, production deployment or activation is considered.
+
+## Deployment and activation restrictions
+
+- Keep work on `design/spark-ai-workspace` unless the user explicitly approves a branch change.
+- Use only Spark AI preview Supabase project `xwvkyawaxsogvszfhioc`; never modify Spark Stack Academy project `jiqejvhvebuadxojpxpg`.
+- Do not merge PR #1, deploy production, enable chat, enable paid models/fallbacks, activate providers or spend money without explicit approval.
+- Avoid creating another Vercel preview until implementation, CI and security review are complete and the user approves the preview.
