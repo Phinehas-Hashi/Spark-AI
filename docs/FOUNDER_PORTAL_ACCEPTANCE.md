@@ -66,7 +66,7 @@ The repository contains `components/founder-center.tsx`, originally a nine-secti
 ### Quotas and platform controls
 - Founder personal request quota remains unlimited, subject to global safety and emergency controls.
 - Global and per-role limits are read from the authoritative service.
-- Emergency lockdown and chat gates remain closed unless explicitly approved.
+- Emergency lockdown and chat gates remain closed unless explicitly approved. The Founder administration endpoint rejects `chatEnabledOverride: true`; this portal can inherit the deployment setting or force chat off, but cannot activate chat.
 - A UI toggle is not evidence of successful activation; show server-confirmed state and audit result.
 
 ### AI Studio, Knowledge and Agents
@@ -94,6 +94,8 @@ The repository contains `components/founder-center.tsx`, originally a nine-secti
 - Ownership transfer uses the two-party `request_ownership_transfer` and `respond_ownership_transfer` RPCs with expiry and transactional audit/history.
 - New migration `20261218120000_spark_ai_atomic_founder_member_governance.sql` adds `manage_workspace_member` so member role/status/removal changes and their metadata-only audit events are atomic. The Edge Function now calls this RPC. The migration is committed but has not been applied to the preview database or deployed as an Edge Function.
 - Founder audit retrieval is paginated at 100 records per page; the UI provides previous/next navigation. Security Centre explicitly discloses known Firebase revocation and manual evidence-scanning limitations.
+- Founder UI no longer offers a chat-enable override. The Edge Function rejects attempts to set `chatEnabledOverride: true`; an existing enabled override is normalized to force-disabled when platform controls are next saved. Chat activation remains a separate approval gate.
+- Executive Overview wording now distinguishes the implemented two-party ownership-transfer workflow from the still-locked recovery credential rotation.
 - Provider, subscription, AI Studio, Knowledge, Agent, Financial and System Configuration modules currently disclose verified metadata or intentional restrictions; they do not claim to offer unimplemented mutations.
 - Latest CI previously found and exposed the initial-tab type error; the fix is committed. The initial-tab fix passed the type-level source correction, and subsequent backend/UI work has triggered fresh CI runs. The latest commit's workflow must pass before acceptance.
 
