@@ -18,6 +18,7 @@ declare
 begin
   if p_actor_uid is null or length(p_actor_uid)=0
      or p_target_uid is null or length(p_target_uid)=0
+     or p_action is null
      or p_action not in ('set_member_status','change_member_role','remove_member') then
     return jsonb_build_object('ok',false,'code','invalid_request');
   end if;
@@ -43,7 +44,7 @@ begin
   end if;
 
   if p_action='set_member_status' then
-    if p_status not in ('active','suspended') then
+    if p_status is null or p_status not in ('active','suspended') then
       return jsonb_build_object('ok',false,'code','invalid_status');
     end if;
     if v_target.status=p_status then
@@ -57,7 +58,7 @@ begin
     values('spark-ai',p_actor_uid,p_target_uid,v_action_name,jsonb_build_object('email',v_target.email));
     return jsonb_build_object('ok',true,'status',p_status);
   elsif p_action='change_member_role' then
-    if p_role not in ('admin','member') then
+    if p_role is null or p_role not in ('admin','member') then
       return jsonb_build_object('ok',false,'code','invalid_role');
     end if;
     update spark_ai.workspace_members
