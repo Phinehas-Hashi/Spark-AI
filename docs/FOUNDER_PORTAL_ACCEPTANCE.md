@@ -93,8 +93,9 @@ The repository contains `components/founder-center.tsx`, originally a nine-secti
 - Platform-control changes use `set_workspace_platform_controls`, which validates the active Founder and records the audit event in the same database transaction.
 - Ownership transfer uses the two-party `request_ownership_transfer` and `respond_ownership_transfer` RPCs with expiry and transactional audit/history.
 - New migration `20261218120000_spark_ai_atomic_founder_member_governance.sql` adds `manage_workspace_member` so member role/status/removal changes and their metadata-only audit events are atomic. The Edge Function now calls this RPC. The migration is committed but has not been applied to the preview database or deployed as an Edge Function.
+- Founder audit retrieval is paginated at 100 records per page; the UI provides previous/next navigation. Security Centre explicitly discloses known Firebase revocation and manual evidence-scanning limitations.
 - Provider, subscription, AI Studio, Knowledge, Agent, Financial and System Configuration modules currently disclose verified metadata or intentional restrictions; they do not claim to offer unimplemented mutations.
-- Latest CI previously found and exposed the initial-tab type error; the fix is committed. The corrected workflow run is pending/in progress and must pass before acceptance.
+- Latest CI previously found and exposed the initial-tab type error; the fix is committed. The initial-tab fix passed the type-level source correction, and subsequent backend/UI work has triggered fresh CI runs. The latest commit's workflow must pass before acceptance.
 
 Before adding or exposing any action, inspect its exact handler in `supabase/functions/spark-ai-admin/index.ts` and related SQL/RPC. Confirm:
 - Founder-only role guard and active membership check.
