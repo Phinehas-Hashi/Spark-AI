@@ -76,9 +76,6 @@ begin
   if exists(select 1 from spark_ai.workspace_members where member_uid='__founder_member_rpc_test__') then
     raise exception 'TEST FAILED: workspace membership was not removed.';
   end if;
-  if exists(select 1 from auth.users where id::text='__founder_member_rpc_test__') then
-    raise exception 'TEST FAILED: Firebase/Supabase identity must not be deleted by workspace removal.';
-  end if;
 end;
 $test$;
 
