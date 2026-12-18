@@ -7,8 +7,8 @@ Spark AI is the independent AI workspace for Spark Stack International Tech Firm
 Spark AI is being built as three separate portals over shared identity, data and AI services:
 
 1. **User Portal** — accepted by the user on 17 December 2026.
-2. **Administrator Portal** — private operational management; currently in implementation and security acceptance.
-3. **Founder Portal** — private executive governance; deferred until Administrator Portal acceptance.
+2. **Administrator Portal** — private operational management; manually accepted by the user on 18 December 2026.
+3. **Founder Portal** — private executive governance; active implementation after Portal 2 acceptance.
 
 The User Portal is the root experience at `/`; privileged accounts are redirected to the separate `/private-access` gate and cannot enter the User Portal. Administrator and Founder controls must not appear in the User Portal.
 
