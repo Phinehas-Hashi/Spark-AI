@@ -22,7 +22,7 @@ type Tab=typeof tabs[number];
 export default function FounderCenter(){
  const {user}=useSparkAuth();
  const router=useRouter();
- const [tab,setTab]=useState<Tab>("Overview"),[member,setMember]=useState<Member|null>(null),[members,setMembers]=useState<Member[]>([]),[invitations,setInvitations]=useState<Invitation[]>([]),[events,setEvents]=useState<Audit[]>([]),[models,setModels]=useState<Model[]>([]);
+ const [tab,setTab]=useState<Tab>("Executive Overview"),[member,setMember]=useState<Member|null>(null),[members,setMembers]=useState<Member[]>([]),[invitations,setInvitations]=useState<Invitation[]>([]),[events,setEvents]=useState<Audit[]>([]),[models,setModels]=useState<Model[]>([]);
  const [email,setEmail]=useState(""),[inviteRole,setInviteRole]=useState<"admin"|"member">("admin");
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [platformOverview,setPlatformOverview]=useState<PlatformOverview|null>(null),[platformStatus,setPlatformStatus]=useState<PlatformStatus|null>(null),[platformControls,setPlatformControls]=useState<PlatformControls|null>(null),[ownershipRequests,setOwnershipRequests]=useState<OwnershipRequest[]>([]),[providerConnections,setProviderConnections]=useState<ProviderConnection[]>([]),[proposedOwnerEmail,setProposedOwnerEmail]=useState(""),[ownershipReason,setOwnershipReason]=useState("");
