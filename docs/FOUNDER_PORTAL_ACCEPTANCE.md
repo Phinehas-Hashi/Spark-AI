@@ -35,7 +35,7 @@ A dedicated executive command centre for the verified Founder. It is separate fr
 14. System Configuration
 15. Release & Deployment
 
-The repository already contains `components/founder-center.tsx` with nine existing sections: Overview, Ownership, Members, Invitations, Model governance, Platform operations, Security, Release gates and Audit log. These are an existing foundation, not proof that all 15 target modules are implemented. Audit and extend the current implementation rather than duplicating working controls.
+The repository contains `components/founder-center.tsx`, originally a nine-section Founder workspace. The identity gate now routes a verified Founder to it. The navigation has been expanded to 15 executive modules; several are intentionally read-only governance panels and are not full management systems. Existing backend actions remain the source of authority. The module list must not be treated as proof of complete functionality.
 
 ## Functional requirements
 
@@ -85,7 +85,16 @@ The repository already contains `components/founder-center.tsx` with nine existi
 - If Vercel/provider billing data is unavailable, say so; do not estimate or fabricate currency values.
 - No paid budget or subscription is to be created.
 
-## Existing backend action audit
+## Implemented Founder foundation (18 December 2026)
+
+- Founder identity is routed to `FounderCenter` only after the private-access gate confirms the `founder` role; Administrators continue to receive `AdminPortal`.
+- Navigation has 15 executive modules, vertical scrollable navigation, bottom-anchored sign-out and responsive layout rules.
+- Existing Founder API actions require active Founder membership for privileged operations; sensitive actions are included in the 30-minute `auth_time` freshness check.
+- Platform-control changes use `set_workspace_platform_controls`, which validates the active Founder and records the audit event in the same database transaction.
+- Ownership transfer uses the two-party `request_ownership_transfer` and `respond_ownership_transfer` RPCs with expiry and transactional audit/history.
+- New migration `20261218120000_spark_ai_atomic_founder_member_governance.sql` adds `manage_workspace_member` so member role/status/removal changes and their metadata-only audit events are atomic. The Edge Function now calls this RPC. The migration is committed but has not been applied to the preview database or deployed as an Edge Function.
+- Provider, subscription, AI Studio, Knowledge, Agent, Financial and System Configuration modules currently disclose verified metadata or intentional restrictions; they do not claim to offer unimplemented mutations.
+- Latest CI previously found and exposed the initial-tab type error; the fix is committed. The corrected workflow run is pending/in progress and must pass before acceptance.
 
 Before adding or exposing any action, inspect its exact handler in `supabase/functions/spark-ai-admin/index.ts` and related SQL/RPC. Confirm:
 - Founder-only role guard and active membership check.
@@ -120,6 +129,7 @@ Before adding or exposing any action, inspect its exact handler in `supabase/fun
 - [ ] Founder ownership cannot be changed by Administrator or member.
 - [ ] Ownership transfer requires current Founder initiation and nominee acceptance.
 - [ ] Member role/status changes are server-authorized and audited.
+- [ ] Member role/status/removal mutation and its audit event are one transaction through `manage_workspace_member`.
 - [ ] Founder cannot remove or demote their own sole owner identity through an unsafe path.
 - [ ] Invitation role assignment is constrained and acceptance is verified.
 - [ ] All dashboard metrics match authoritative backend data.
