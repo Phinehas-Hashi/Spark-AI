@@ -332,6 +332,7 @@ Deno.serve(async(req:Request)=>{
    const limits:Record<string,number|null>={};
    for(const field of fields){const value=body[field];if(value!==null&&(!Number.isInteger(value)||Number(value)<0||Number(value)>1000000000))return reply({error:"Usage limits must be whole numbers between 0 and 1,000,000,000, or null for unlimited."},400);limits[field]=value===null?null:Number(value);}
    if(typeof lockdown!=="boolean"||(chatOverride!==null&&typeof chatOverride!=="boolean"))return reply({error:"A valid lockdown state and chat activation override are required."},400);
+   if(chatOverride===true)return reply({error:"Chat activation is locked. A separate explicit activation approval is required."},403);
    const {data,error}=await db.rpc("set_workspace_platform_controls",{p_actor_uid:uid,p_emergency_lockdown:lockdown,p_chat_enabled_override:chatOverride,p_daily_request_limit:limits.dailyRequestLimit,p_monthly_request_limit:limits.monthlyRequestLimit,p_monthly_input_token_limit:limits.monthlyInputTokenLimit,p_monthly_output_token_limit:limits.monthlyOutputTokenLimit});
    if(error)throw error;
    return reply({platformControls:data});
