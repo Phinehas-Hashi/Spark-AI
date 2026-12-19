@@ -302,7 +302,7 @@ export default function KnowledgeBase({chatAvailable,onUsePrompt}:{chatAvailable
         </label>
       </div>
 
-      <div className="kb-policy"><strong>Private preview storage.</strong> PDF, DOCX, TXT, Markdown and CSV · 20 MB maximum per file. Files are stored in a private bucket; retrieval is owner-scoped. Keyword search works without downloading an AI model. OCR and semantic indexing are optional and run locally in your browser only when you enable them; their model assets may download on first use. Use Wi-Fi for those optional tasks.</div>
+      <div className="kb-policy"><strong>Your files stay account-scoped.</strong> Supported formats: PDF, DOCX, TXT, Markdown and CSV (up to 20 MB each). Keyword search works straight away. OCR and enhanced semantic search are optional; they run in your browser and may download model files the first time you turn them on. A Wi-Fi connection is recommended.</div>
       {error && <div className="kb-alert kb-error" role="alert">{error}</div>}
       {notice && <div className="kb-alert kb-notice" role="status">{notice}</div>}
 
