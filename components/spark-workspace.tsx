@@ -23,7 +23,7 @@ import {
   Activity, ArrowUp, Bot, BookOpen, BrainCircuit, ChevronRight,
   Code2, FileText, FolderOpen, Globe2, History, Layers3, Menu, MessageSquare,
   Paperclip, Plus, Send, Settings2, Sparkles, WandSparkles, LogOut, UserRound, Mic,
-  Bookmark, ShieldCheck, Flag, X, Zap
+  Bookmark, ShieldCheck, Flag, X, Zap, Copy
 } from "lucide-react";
 
 const navigation: Array<{label:string;icon:LucideIcon;section:string}> = [
@@ -43,10 +43,10 @@ const navigation: Array<{label:string;icon:LucideIcon;section:string}> = [
 ];
 
 const prompts = [
-  { icon: Code2, title: "Build something", text: "Write, debug and improve code" },
-  { icon: FileText, title: "Write anything", text: "Create clear, polished content" },
-  { icon: Globe2, title: "Explore a topic", text: "Research and understand ideas" },
-  { icon: BrainCircuit, title: "Think it through", text: "Plan, reason and solve problems" }
+  { icon: Code2, title: "Build something", text: "Plan or debug a website, app or script", prompt: "Help me build a project. First clarify the goal, then propose a practical step-by-step plan and starter code." },
+  { icon: FileText, title: "Write anything", text: "Draft, refine or organise your ideas", prompt: "Help me write something clear and polished. Ask only for essential context, then create a strong first draft." },
+  { icon: Globe2, title: "Explore a topic", text: "Understand a subject from the basics", prompt: "Explain a topic to me from first principles, with examples, important context and reliable ways to learn more." },
+  { icon: BrainCircuit, title: "Think it through", text: "Compare options and make a sound plan", prompt: "Help me think through a decision. Identify the options, trade-offs, risks and a practical next step." }
 ];
 
 export default function SparkWorkspace() {
@@ -80,6 +80,7 @@ export default function SparkWorkspace() {
   const [workspaceError,setWorkspaceError]=useState("");
   const [savedNotice,setSavedNotice]=useState("");
   const [savedError,setSavedError]=useState("");
+  const [copiedMessageId,setCopiedMessageId]=useState<string|null>(null);
   const { user, loading: authLoading, configurationError } = useSparkAuth();
   const router = useRouter();
   const [privilegedCheckDone, setPrivilegedCheckDone] = useState(false);
@@ -268,6 +269,12 @@ export default function SparkWorkspace() {
     if(messageText.length>12000){setAttachmentError("The message and attachment together exceed the 12,000-character limit.");return;}
     void sendMessage({text:messageText});setPrompt("");setAttachedFile(null);setAttachmentError("");
   };
+  const copyAssistantMessage=async(message:typeof messages[number])=>{
+    const content=message.parts.flatMap(part=>part.type==="text"?[part.text]:[]).join("\n").trim();
+    if(!content)return;
+    try{await navigator.clipboard.writeText(content);setCopiedMessageId(message.id);window.setTimeout(()=>setCopiedMessageId(current=>current===message.id?null:current),1800);}
+    catch{setSavedError("Clipboard access is unavailable in this browser. Select the response text and copy it manually.");}
+  };
   const saveAssistantMessage=async(message:typeof messages[number])=>{
     if(!user||!conversationId||message.role!=="assistant")return;
     const content=message.parts.flatMap(part=>part.type==="text"?[part.text]:[]).join("\n").trim();
@@ -433,7 +440,7 @@ export default function SparkWorkspace() {
         </header>
 
         {active === "Workspace" ? (
-          <div className="workspace-content">
+          <div className={`workspace-content${messages.length>0?" has-conversation":""}`}>
             <style jsx>{`
               .workspace-layout{display:grid;grid-template-columns:minmax(0,1fr) 255px;gap:17px;align-items:start;width:100%}
               .workspace-primary{min-width:0}
@@ -485,7 +492,7 @@ export default function SparkWorkspace() {
                         ? <p key={`${message.id}-${index}`}>{part.text}</p>
                         : null)}
                     </div>
-                    {message.role==="assistant"&&conversationId&&status==="ready"&&message.parts.some(part=>part.type==="text")&&<div className="message-actions"><button className="save-response" onClick={()=>void saveAssistantMessage(message)}><Bookmark size={12}/> Save response</button></div>}
+                    {message.role==="assistant"&&conversationId&&status==="ready"&&message.parts.some(part=>part.type==="text")&&<div className="message-actions"><button className="save-response" onClick={()=>void copyAssistantMessage(message)}><Copy size={12}/>{copiedMessageId===message.id?"Copied":"Copy"}</button><button className="save-response" onClick={()=>void saveAssistantMessage(message)}><Bookmark size={12}/> Save response</button></div>}
                   </article>
                 ))}
                 {status === "submitted" && <div className="message-pending">Spark AI is preparing a response…</div>}
@@ -517,7 +524,7 @@ export default function SparkWorkspace() {
               <div className="quick-section">
                 <div className="section-heading"><span>START WITH AN IDEA</span><span className="section-rule" /></div>
                 <div className="prompt-grid">
-                  {prompts.map(item => { const Icon = item.icon; return <button className="prompt-card" key={item.title} onClick={() => setPrompt(item.text + ": ")}><span className="prompt-icon"><Icon size={18} /></span><span className="prompt-copy"><strong>{item.title}</strong><small>{item.text}</small></span><ArrowUp size={15} className="prompt-arrow" /></button>; })}
+                  {prompts.map(item => { const Icon = item.icon; return <button className="prompt-card" key={item.title} onClick={() => setPrompt(item.prompt)}><span className="prompt-icon"><Icon size={18} /></span><span className="prompt-copy"><strong>{item.title}</strong><small>{item.text}</small></span><ArrowUp size={15} className="prompt-arrow" /></button>; })}
                 </div>
               </div>
             )}
