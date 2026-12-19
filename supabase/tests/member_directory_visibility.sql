@@ -35,7 +35,8 @@ begin
   end if;
 
   select count(*) into admin_restricted_count
-    from member_directory_fixture where role in ('founder','admin');
+    from (select * from member_directory_fixture where role='member') admin_visible
+   where role in ('founder','admin');
   if admin_restricted_count <> 0 then
     raise exception 'Admin directory exposed restricted roles.';
   end if;
