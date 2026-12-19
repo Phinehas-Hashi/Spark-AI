@@ -248,3 +248,19 @@ button{color:inherit;cursor:pointer}
  .workspace-content.has-conversation .conversation-feed{max-height:48vh;min-height:130px}
  .workspace-content.has-conversation .workspace-side-panel{margin-top:18px}
 }
+
+
+/* Consistent alert treatment across User, Admin and Founder workspaces */
+.ap-shell [role="status"],.founder-page [role="status"],.admin-page [role="status"],
+.ap-shell .ap-notice,.founder-page .fc-notice{
+ border:1px solid #655438!important;
+ background:linear-gradient(115deg,#d6ad6312,#9c83ef08)!important;
+ color:#e2d0a7!important;border-radius:11px!important;
+}
+.ap-shell [role="alert"],.founder-page [role="alert"],.admin-page [role="alert"],
+.ap-shell .ap-error,.founder-page .fc-error{
+ border:1px solid #76504b!important;
+ background:linear-gradient(115deg,#2a1d20,#21191e)!important;
+ color:#f0c7c1!important;border-radius:11px!important;
+}
+.ap-shell [role="status"] button,.founder-page [role="status"] button{color:#edcb88}
