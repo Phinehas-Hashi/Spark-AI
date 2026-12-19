@@ -19,6 +19,7 @@ export function createGroqChatModel(modelId: string) {
 export async function checkGroqModelAvailability(): Promise<{available:boolean;reason?:string}> {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) return {available:false,reason:"GROQ_API_KEY is not configured for this Preview deployment."};
+  if (process.env.GROQ_FREE_PLAN_CONFIRMED !== "true") return {available:false,reason:"Confirm that this Groq organisation is on the Free plan, then set GROQ_FREE_PLAN_CONFIRMED=true for this Preview branch. Groq does not expose billing tier through its model catalogue."};
   try {
     const response = await fetch(GROQ_BASE_URL + "/models", {
       headers: {Authorization:"Bearer " + apiKey},
