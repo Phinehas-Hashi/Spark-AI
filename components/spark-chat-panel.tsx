@@ -11,7 +11,7 @@ import { DEFAULT_FREE_CHAT_MODEL, GROQ_MODEL_ID } from "@/lib/spark-ai/models";
 type Portal = "user" | "admin" | "founder";
 type Conversation = { id: string; title: string; updated_at?: string; last_message_at?: string };
 
-export default function SparkChatPanel({ portal }: { portal: Portal }) {
+export default function SparkChatPanel({ portal, initialConversationId, onConversationChange }: { portal: Portal; initialConversationId?: string | null; onConversationChange?: (id: string) => void }) {
   const { user } = useSparkAuth();
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -40,10 +40,11 @@ export default function SparkChatPanel({ portal }: { portal: Portal }) {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Could not open this conversation.");
     setConversationId(id);
+    onConversationChange?.(id);
     setMessages((data.messages ?? []).map((item: { id: string; role: "user" | "assistant"; content: string }) => ({
       id: item.id, role: item.role, parts: [{ type: "text" as const, text: item.content }],
     })));
-  }, [setMessages]);
+  }, [setMessages, onConversationChange]);
 
   const refreshConversations = useCallback(async (token: string) => {
     const response = await fetch("/api/conversations", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
@@ -75,7 +76,7 @@ export default function SparkChatPanel({ portal }: { portal: Portal }) {
         setChatMessage(statusData.message || "Spark AI is ready.");
         const available = (modelData.models || []).find((item: { id: string; priceStatus: string }) => item.id === GROQ_MODEL_ID && item.priceStatus === "available-free-tier");
         if (available) setModel(available.id);
-        let current = items[0];
+        let current = initialConversationId ? (items.find(item => item.id === initialConversationId) || { id: initialConversationId, title: "Conversation" }) : items[0];
         if (!current) {
           const created = await fetch("/api/conversations", {
             method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
@@ -95,7 +96,7 @@ export default function SparkChatPanel({ portal }: { portal: Portal }) {
     }
     void initialize();
     return () => { live = false; };
-  }, [user, refreshConversations, loadConversation]);
+  }, [user, refreshConversations, loadConversation, initialConversationId]);
 
   useEffect(() => {
     feedRef.current?.scrollTo({ top: feedRef.current.scrollHeight, behavior: "smooth" });
@@ -117,6 +118,7 @@ export default function SparkChatPanel({ portal }: { portal: Portal }) {
       const data = await response.json();
       if (!response.ok || !data.conversation) throw new Error(data.error || "Could not create a new conversation.");
       setConversationId(data.conversation.id);
+      onConversationChange?.(data.conversation.id);
       setConversations(current => [data.conversation, ...current]);
       setHistoryOpen(false);
     } catch (e) {
