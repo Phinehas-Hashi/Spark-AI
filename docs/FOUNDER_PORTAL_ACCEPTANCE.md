@@ -1,6 +1,6 @@
 # Spark AI — Founder Portal implementation and acceptance
 
-**Status:** ACTIVE IMPLEMENTATION. Portal 2 was accepted by the user on 18 December 2026. Founder Portal has not been accepted or deployed as a separate preview.
+**Status:** FOUNDER PORTAL IN FINAL ACCEPTANCE. Portal 2 was accepted by the user on 18 December 2026. Founder Portal is available on the approved preview; the user confirmed on 19 December that the Founder authorization error is gone and the portal appearance is good. Portal 3 is not yet fully accepted: role-isolation, responsive-device and final-preview regression checks remain open.
 
 ## Product objective
 
@@ -92,12 +92,15 @@ The repository contains `components/founder-center.tsx`, originally a nine-secti
 - Existing Founder API actions require active Founder membership for privileged operations; sensitive actions are included in the 30-minute `auth_time` freshness check.
 - Platform-control changes use `set_workspace_platform_controls`, which validates the active Founder and records the audit event in the same database transaction.
 - Ownership transfer uses the two-party `request_ownership_transfer` and `respond_ownership_transfer` RPCs with expiry and transactional audit/history.
-- New migration `20261218120000_spark_ai_atomic_founder_member_governance.sql` adds `manage_workspace_member` so member role/status/removal changes and their metadata-only audit events are atomic. The Edge Function now calls this RPC. The migration is committed but has not been applied to the preview database or deployed as an Edge Function.
+- New migration `20261218120000_spark_ai_atomic_founder_member_governance.sql` adds `manage_workspace_member` so member role/status/removal changes and their metadata-only audit events are atomic. The Edge Function now calls this RPC. The migration was applied to the isolated Spark AI preview database on 18 December 2026. The `spark-ai-admin` Edge Function is ACTIVE at version 13 and calls the RPC. RPC grants were verified: `service_role` can execute; `anon` and `authenticated` cannot.
 - Founder audit retrieval is paginated at 100 records per page; the UI provides previous/next navigation. Security Centre explicitly discloses known Firebase revocation and manual evidence-scanning limitations.
 - Founder UI no longer offers a chat-enable override. The Edge Function rejects attempts to set `chatEnabledOverride: true`; an existing enabled override is normalized to force-disabled when platform controls are next saved. Chat activation remains a separate approval gate.
 - Executive Overview wording now distinguishes the implemented two-party ownership-transfer workflow from the still-locked recovery credential rotation.
 - Provider, subscription, AI Studio, Knowledge, Agent, Financial and System Configuration modules currently disclose verified metadata or intentional restrictions; they do not claim to offer unimplemented mutations.
-- Latest CI previously found and exposed the initial-tab type error; the fix is committed. The initial-tab fix passed the type-level source correction, and subsequent backend/UI work has triggered fresh CI runs. The latest commit's workflow must pass before acceptance.
+- CI run 50264843438 for commit `e812cae77fb9a25461da488950c250c0562e8435` completed successfully: dependency install, typecheck, lint, production build, and four configured Deno checks all passed. The later mobile-accessibility and expanded SQL regression-test commits still require their own CI run.
+- The rollback-only member-governance SQL regression test was expanded to assert that Administrator and standard-member actors are denied, Founder authority is protected, and successful member mutations create exactly four audit events before removal. It was executed against the Spark AI preview database on 19 December 2026 and completed without SQL error; the transaction rolled back.
+- The current Vercel preview deployment `dpl_94qjk63Taxcf4KY7Q4EAoHToPBba` is READY at `https://spark-qq6i38qf7-spark-stack-international-tech-firm.vercel.app`. The user confirmed the Founder authorization error is gone. No warning/error/fatal runtime logs were returned for the sampled 30-minute window.
+- Founder mobile navigation now includes a dismissible backdrop, Escape-key close, body-scroll lock, explicit expanded state, visible keyboard focus and reduced-motion handling. These latest source changes are not yet in the existing preview; they need CI and a separately approved preview deployment before device QA.
 
 Before adding or exposing any action, inspect its exact handler in `supabase/functions/spark-ai-admin/index.ts` and related SQL/RPC. Confirm:
 - Founder-only role guard and active membership check.
@@ -120,19 +123,19 @@ Before adding or exposing any action, inspect its exact handler in `supabase/fun
 - [ ] Sign-out/replayed-token behavior is documented and tested against the known Firebase revocation limitation.
 
 ### Navigation and responsive UX
-- [ ] All 15 target sections are implemented or explicitly documented as intentionally unavailable.
-- [ ] Vertical, independently scrollable navigation with logout fixed at the bottom.
+- [x] All 15 target sections are implemented or explicitly documented as intentionally unavailable.
+- [x] Vertical, independently scrollable navigation with logout fixed at the bottom (confirmed in the Founder preview).
 - [ ] Mobile navigation works without horizontal page scrolling.
 - [ ] Desktop, tablet and Android layouts are reviewed.
 - [ ] Every visible control has a real action; no demo or placeholder screens.
 - [ ] Loading, empty, error, success and disabled states are consistent.
-- [ ] Keyboard focus, accessible labels and reduced-motion behavior are reviewed.
+- [x] Keyboard focus styling, accessible navigation labels/state, and reduced-motion handling are implemented in the current branch; visual device review remains pending.
 
 ### Governance and data integrity
 - [ ] Founder ownership cannot be changed by Administrator or member.
 - [ ] Ownership transfer requires current Founder initiation and nominee acceptance.
-- [ ] Member role/status changes are server-authorized and audited.
-- [ ] Member role/status/removal mutation and its audit event are one transaction through `manage_workspace_member`.
+- [x] Member role/status changes are server-authorized and audited through the Founder-only RPC; rollback regression test covers denied Administrator/member actors and Founder protection.
+- [x] Member role/status/removal mutation and its audit event are one transaction through `manage_workspace_member`.
 - [ ] Founder cannot remove or demote their own sole owner identity through an unsafe path.
 - [ ] Invitation role assignment is constrained and acceptance is verified.
 - [ ] All dashboard metrics match authoritative backend data.
@@ -156,7 +159,7 @@ Before adding or exposing any action, inspect its exact handler in `supabase/fun
 ### Regression and release gates
 - [ ] Administrator Portal remains unchanged and accepted.
 - [ ] User Portal routes and role isolation remain intact.
-- [ ] GitHub Actions typecheck, lint and production build pass on final commit.
+- [ ] GitHub Actions typecheck, lint and production build pass on the final commit (latest source commits are awaiting CI).
 - [ ] Deno checks pass for every changed Edge Function.
 - [ ] Static security review covers all changed APIs, Edge Functions, SQL and RLS.
 - [ ] Manual acceptance is completed on the approved preview.
@@ -167,4 +170,4 @@ Before adding or exposing any action, inspect its exact handler in `supabase/fun
 - Keep work on `design/spark-ai-workspace` unless the user explicitly approves a branch change.
 - Use only Spark AI preview Supabase project `xwvkyawaxsogvszfhioc`; never modify Spark Stack Academy project `jiqejvhvebuadxojpxpg`.
 - Do not merge PR #1, deploy production, enable chat, enable paid models/fallbacks, activate providers or spend money without explicit approval.
-- Avoid creating another Vercel preview until implementation, CI and security review are complete and the user approves the preview.
+- Do not create another Vercel preview until implementation, CI and security review are complete and the user explicitly approves the additional deployment. The existing preview predates the latest mobile-accessibility changes.
