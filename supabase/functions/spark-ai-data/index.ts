@@ -59,7 +59,7 @@ Deno.serve(async(request:Request)=>{
   }
   const {error:auditError}=await db.from("workspace_audit_log").insert({
    workspace_key:"spark-ai",actor_uid:uid,action:"workspace_member_auto_provisioned",target_uid:uid,
-   metadata:{role:"member",source:"verified_firebase_id_token",email}
+   metadata:{role:"member",source:"firebase_id_token"}
   });
   if(auditError)console.error("Workspace membership audit insert failed",auditError.message);
   return reply({membership:{role:created.role,status:created.status},created:true},201);
