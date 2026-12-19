@@ -1,6 +1,6 @@
 # Spark AI — Founder Portal implementation and acceptance
 
-**Status:** FOUNDER PORTAL IN FINAL ACCEPTANCE. Portal 2 was accepted by the user on 18 December 2026. Founder Portal is available on the approved preview; the user confirmed on 19 December that the Founder authorization error is gone and the portal appearance is good. Portal 3 is not yet fully accepted: role-isolation, responsive-device and final-preview regression checks remain open.
+**Status:** FOUNDER PORTAL ACCEPTED BY THE USER on 19 December 2026. The Founder dashboard loads correctly after the model-policy endpoint correction. Follow-on launch gates remain: role-scoped member directory regression, responsive-device QA, five-model chat smoke tests and a consolidated preview deployment. Production and merge remain separately gated.
 
 ## Product objective
 
@@ -66,7 +66,7 @@ The repository contains `components/founder-center.tsx`, originally a nine-secti
 ### Quotas and platform controls
 - Founder personal request quota remains unlimited, subject to global safety and emergency controls.
 - Global and per-role limits are read from the authoritative service.
-- Emergency lockdown and chat gates remain closed unless explicitly approved. The Founder administration endpoint rejects `chatEnabledOverride: true`; this portal can inherit the deployment setting or force chat off, but cannot activate chat.
+- Emergency lockdown remains independently enforced. After the user's explicit Portal 3 acceptance and AI activation approval, chat is enabled only in the isolated Spark AI preview workspace and preview branch environment. Paid models/fallbacks and external execution remain disabled.
 - A UI toggle is not evidence of successful activation; show server-confirmed state and audit result.
 
 ### AI Studio, Knowledge and Agents
@@ -94,7 +94,7 @@ The repository contains `components/founder-center.tsx`, originally a nine-secti
 - Ownership transfer uses the two-party `request_ownership_transfer` and `respond_ownership_transfer` RPCs with expiry and transactional audit/history.
 - New migration `20261218120000_spark_ai_atomic_founder_member_governance.sql` adds `manage_workspace_member` so member role/status/removal changes and their metadata-only audit events are atomic. The Edge Function now calls this RPC. The migration was applied to the isolated Spark AI preview database on 18 December 2026. The `spark-ai-admin` Edge Function is ACTIVE at version 13 and calls the RPC. RPC grants were verified: `service_role` can execute; `anon` and `authenticated` cannot.
 - Founder audit retrieval is paginated at 100 records per page; the UI provides previous/next navigation. Security Centre explicitly discloses known Firebase revocation and manual evidence-scanning limitations.
-- Founder UI no longer offers a chat-enable override. The Edge Function rejects attempts to set `chatEnabledOverride: true`; an existing enabled override is normalized to force-disabled when platform controls are next saved. Chat activation remains a separate approval gate.
+- Founder UI does not expose an unreviewed chat-enable toggle. Following explicit user approval after Portal 3 acceptance, the backend platform-control RPC recorded `chat_enabled_override=true` with an audit event for the isolated Spark AI preview workspace; `SPARK_AI_CHAT_ENABLED=true` is scoped to the `design/spark-ai-workspace` Preview environment only. Production remains untouched.
 - Executive Overview wording now distinguishes the implemented two-party ownership-transfer workflow from the still-locked recovery credential rotation.
 - Provider, subscription, AI Studio, Knowledge, Agent, Financial and System Configuration modules currently disclose verified metadata or intentional restrictions; they do not claim to offer unimplemented mutations.
 - CI run 50264843438 for commit `e812cae77fb9a25461da488950c250c0562e8435` completed successfully: dependency install, typecheck, lint, production build, and four configured Deno checks all passed. The later mobile-accessibility and expanded SQL regression-test commits still require their own CI run.
@@ -141,11 +141,11 @@ Before adding or exposing any action, inspect its exact handler in `supabase/fun
 - [ ] All dashboard metrics match authoritative backend data.
 
 ### Models, providers and platform
-- [ ] Five model catalogue entries and zero-price checks are accurate.
-- [ ] Paid models and fallbacks remain blocked.
+- [x] Five model catalogue entries are present in the workspace free-only policy; live Gateway checks on 19 December 2026 reported zero input/output price for all five.
+- [x] Paid models and fallbacks remain blocked.
 - [ ] Provider secrets never reach client payloads, logs or audit metadata.
 - [ ] Model/provider changes require recent auth and audit.
-- [ ] Chat remains disabled until separately approved.
+- [x] Chat activation was explicitly approved by the user after Portal 3 acceptance; activation is scoped to Spark AI preview only and remains subject to a new preview deployment before the current Vercel build can execute it.
 - [ ] Emergency lockdown and global quotas are enforced server-side.
 - [ ] No external execution or provider request occurs while gates are closed.
 
@@ -157,17 +157,18 @@ Before adding or exposing any action, inspect its exact handler in `supabase/fun
 - [ ] No paid service or spend is activated.
 
 ### Regression and release gates
-- [ ] Administrator Portal remains unchanged and accepted.
+- [x] Administrator Portal remains unchanged and was previously accepted.
+- [x] Member-directory API query is role-scoped: Founder receives all workspace roles; Admin query filters at the database query to `role='member'`, excluding Founder and other Admin records. Standard-member access to the admin endpoint remains denied.
 - [ ] User Portal routes and role isolation remain intact.
 - [ ] GitHub Actions typecheck, lint and production build pass on the final commit (latest source commits are awaiting CI).
 - [ ] Deno checks pass for every changed Edge Function.
 - [ ] Static security review covers all changed APIs, Edge Functions, SQL and RLS.
 - [ ] Manual acceptance is completed on the approved preview.
-- [ ] User explicitly accepts Portal 3 before merge, production deployment or activation is considered.
+- [x] User explicitly accepted Portal 3 on 19 December 2026. This approval does not authorize PR merge or production deployment.
 
 ## Deployment and activation restrictions
 
 - Keep work on `design/spark-ai-workspace` unless the user explicitly approves a branch change.
 - Use only Spark AI preview Supabase project `xwvkyawaxsogvszfhioc`; never modify Spark Stack Academy project `jiqejvhvebuadxojpxpg`.
-- Do not merge PR #1, deploy production, enable chat, enable paid models/fallbacks, activate providers or spend money without explicit approval.
+- Do not merge PR #1 or deploy production without separate explicit approval. Chat activation is approved for the isolated preview only; paid models/fallbacks, provider activation and external execution remain disabled.
 - Do not create another Vercel preview until implementation, CI and security review are complete and the user explicitly approves the additional deployment. The existing preview predates the latest mobile-accessibility changes.
