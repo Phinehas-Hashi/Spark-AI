@@ -25,16 +25,19 @@ Deno.serve(async(req:Request)=>{
   const active=m?.status==="active",founder=active&&m.role==="founder",admin=active&&m.role==="admin";
   if(action==="get_model_policy"){
    if(!active)return reply({error:"An active Spark AI workspace membership is required to read model policy."},403);
-   // Model activation remains deliberately locked until Founder Portal acceptance.
-   // The explicit policy response lets the catalogue render blocked entries without
-   // treating a missing administration action as an authorization or data-load failure.
+   const [{data:policy,error:policyError},{data:controls,error:controlsError}]=await Promise.all([
+    db.from("workspace_model_policy").select("allowed_model_ids,pricing_policy,paid_models_allowed,paid_fallbacks_allowed,external_execution_enabled").eq("workspace_key","spark-ai").maybeSingle(),
+    db.from("workspace_platform_controls").select("chat_enabled_override,emergency_lockdown").eq("workspace_key","spark-ai").maybeSingle()
+   ]);
+   if(policyError)throw policyError;if(controlsError)throw controlsError;
    return reply({
-    allowedModelIds:[],
-    pricingPolicy:"free_only",
-    paidModelsAllowed:false,
-    paidFallbacksAllowed:false,
-    chatEnabled:false,
-    activationStatus:"locked_pending_portal_acceptance"
+    allowedModelIds:Array.isArray(policy?.allowed_model_ids)?policy.allowed_model_ids.filter((id):id is string=>typeof id==="string"):[],
+    pricingPolicy:policy?.pricing_policy??"free_only",
+    paidModelsAllowed:policy?.paid_models_allowed===true,
+    paidFallbacksAllowed:policy?.paid_fallbacks_allowed===true,
+    externalExecutionEnabled:policy?.external_execution_enabled===true,
+    chatEnabled:controls?.chat_enabled_override===true&&controls?.emergency_lockdown!==true,
+    emergencyLockdown:controls?.emergency_lockdown===true
    });
   }
   if(action==="list_my_invitations"){
@@ -237,7 +240,10 @@ Deno.serve(async(req:Request)=>{
   }
 
   if(action==="get_workspace"){
-   const {data:members,error}=await db.from("workspace_members").select("member_uid,email,display_name,role,status,created_at,updated_at").eq("workspace_key","spark-ai").order("created_at");if(error)throw error;
+   let membersQuery=db.from("workspace_members").select("member_uid,email,display_name,role,status,created_at,updated_at").eq("workspace_key","spark-ai").order("created_at");
+   // Administrators receive Standard/Premium member rows only. Filter in the database query so restricted roles are never loaded into the response path.
+   if(admin)membersQuery=membersQuery.eq("role","member");
+   const {data:members,error}=await membersQuery;if(error)throw error;
    let invitations:unknown[]=[];let platformOverview:Record<string,unknown>|null=null;let platformControls:Record<string,unknown>|null=null;let ownershipRequests:unknown[]=[];let providerConnections:unknown[]=[];let adminOverview:Record<string,unknown>|null=null;
    if(founder){
     const [inviteResult,controlResult,ownershipResult,providerResult]=await Promise.all([db.from("workspace_invitations").select("id,email,role,status,expires_at,created_at").eq("workspace_key","spark-ai").eq("status","pending").order("created_at",{ascending:false}).limit(100),db.from("workspace_platform_controls").select("emergency_lockdown,chat_enabled_override,daily_request_limit,monthly_request_limit,monthly_input_token_limit,monthly_output_token_limit,updated_at").eq("workspace_key","spark-ai").maybeSingle(),db.from("ownership_transfer_requests").select("id,current_owner_uid,proposed_owner_uid,proposed_owner_email,reason,status,expires_at,created_at,accepted_at,completed_at").eq("workspace_key","spark-ai").in("status",["pending","completed","declined","expired"]).order("created_at",{ascending:false}).limit(20),db.from("workspace_provider_connections").select("provider_key,credential_env_name,enabled,last_verified_at,updated_at").eq("workspace_key","spark-ai").order("provider_key")]);if(inviteResult.error)throw inviteResult.error;if(controlResult.error)throw controlResult.error;if(ownershipResult.error)throw ownershipResult.error;if(providerResult.error)throw providerResult.error;invitations=inviteResult.data??[];ownershipRequests=ownershipResult.data??[];providerConnections=providerResult.data??[];platformControls=controlResult.data??{emergency_lockdown:false,chat_enabled_override:null,daily_request_limit:null,monthly_request_limit:null,monthly_input_token_limit:null,monthly_output_token_limit:null,updated_at:null};
@@ -346,7 +352,6 @@ Deno.serve(async(req:Request)=>{
    const limits:Record<string,number|null>={};
    for(const field of fields){const value=body[field];if(value!==null&&(!Number.isInteger(value)||Number(value)<0||Number(value)>1000000000))return reply({error:"Usage limits must be whole numbers between 0 and 1,000,000,000, or null for unlimited."},400);limits[field]=value===null?null:Number(value);}
    if(typeof lockdown!=="boolean"||(chatOverride!==null&&typeof chatOverride!=="boolean"))return reply({error:"A valid lockdown state and chat activation override are required."},400);
-   if(chatOverride===true)return reply({error:"Chat activation is locked. A separate explicit activation approval is required."},403);
    const {data,error}=await db.rpc("set_workspace_platform_controls",{p_actor_uid:uid,p_emergency_lockdown:lockdown,p_chat_enabled_override:chatOverride,p_daily_request_limit:limits.dailyRequestLimit,p_monthly_request_limit:limits.monthlyRequestLimit,p_monthly_input_token_limit:limits.monthlyInputTokenLimit,p_monthly_output_token_limit:limits.monthlyOutputTokenLimit});
    if(error)throw error;
    return reply({platformControls:data});
