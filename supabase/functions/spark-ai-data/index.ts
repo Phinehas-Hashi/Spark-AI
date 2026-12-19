@@ -29,7 +29,8 @@ Deno.serve(async(request:Request)=>{
  if(userPortalActions.has(action)){
   const {data:portalMember,error:portalMemberError}=await db.from("workspace_members").select("role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();
   if(portalMemberError)return reply({error:"User Portal membership could not be verified."},503);
-  if(portalMember?.role==="founder"||portalMember?.role==="admin")return reply({error:"This account must use its dedicated private portal. User Portal access is restricted to Standard and Premium accounts."},403);
+  if(action==="get_model_policy"&&(!portalMember||portalMember.status!=="active"))return reply({error:"An active workspace membership is required to read model policy."},403);
+  if((portalMember?.role==="founder"||portalMember?.role==="admin")&&action!=="get_model_policy")return reply({error:"This account must use its dedicated private portal. User Portal access is restricted to Standard and Premium accounts."},403);
   if(action==="list_shared_knowledge"){
    if(!portalMember||portalMember.role!=="member"||portalMember.status!=="active")return reply({error:"An active Standard or Premium workspace membership is required."},403);
    const {data:resources,error}=await db.from("shared_knowledge_resources").select("id,title,summary,category,tags,published_at,updated_at").eq("workspace_key","spark-ai").eq("status","published").order("published_at",{ascending:false}).limit(100);
