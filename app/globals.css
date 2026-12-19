@@ -157,3 +157,35 @@ button{color:inherit;cursor:pointer}
 .message-actions{display:flex;justify-content:flex-end;margin-top:8px}
 .save-response{display:inline-flex;align-items:center;gap:6px;padding:6px 9px;border:1px solid #3b3b44;border-radius:7px;background:#1a1b22;color:#b9b6ae;font-size:9px;cursor:pointer;transition:border-color .2s ease,color .2s ease}
 .save-response:hover{border-color:#705b3b;color:#e5c27e}
+
+
+/* Refined chat workspace and accessible composer controls */
+.composer{border-radius:18px;background:linear-gradient(145deg,#171820 0%,#111218 100%);box-shadow:0 18px 55px #0005,0 0 0 1px #d6ad6308}
+.composer textarea{min-height:126px;padding:21px 22px;font-size:14px;line-height:1.75;resize:vertical}
+.composer-footer{padding:11px 13px;border-top:1px solid #2a2b35}
+.composer-tools{gap:7px;flex-wrap:wrap}
+.composer-tool{min-height:36px;padding:8px 10px;border:1px solid transparent;border-radius:9px;font-size:10px;transition:background .18s,border-color .18s,color .18s}
+.composer-tool:not(:disabled):hover{background:#ffffff0a;border-color:#49434a;color:#eee8dc}
+.composer-tool:disabled{opacity:.48;cursor:not-allowed}
+.composer-tool[title*="not connected"]{border-color:#39313a;background:#17151b;color:#88838e}
+.composer-tool.voice-active{border-color:#80653d;background:#d6ad631b;color:#f0cf8b}
+.voice-active svg{animation:voice-pulse 1s ease-in-out infinite}
+.chat-helper-note{display:flex;align-items:center;gap:8px;margin-top:9px;padding:10px 12px;border:1px solid #51452f;border-radius:10px;background:#d6ad630b;color:#cdbb96;font-size:11px;line-height:1.55}
+.model-select select{cursor:pointer}
+.model-select select option{background:#171820;color:#f2eee6}
+.message-row{border-radius:15px;padding:17px 18px;background:linear-gradient(145deg,#171820,#121319);box-shadow:0 7px 22px #0002}
+.message-user{background:linear-gradient(145deg,#211d17,#17161a);border-color:#5d4d32}
+.message-content{font-size:13px;line-height:1.8}
+.message-role{font-size:9px;letter-spacing:1.7px}
+@keyframes voice-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.88)}}
+@media(max-width:760px){
+ .composer{border-radius:16px}
+ .composer textarea{min-height:116px;padding:17px 16px;font-size:13px}
+ .composer-footer{align-items:center;gap:8px;padding:9px}
+ .composer-tools{gap:3px}
+ .composer-tool{width:38px;height:38px;justify-content:center;padding:0}
+ .composer-tool span{display:none}
+ .composer-tool:disabled{opacity:.55}
+ .message-row{padding:14px}
+}
+@media(prefers-reduced-motion:reduce){.voice-active svg{animation:none}}
