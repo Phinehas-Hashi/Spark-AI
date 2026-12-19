@@ -25,6 +25,45 @@ Deno.serve(async(request:Request)=>{
  if(secret.startsWith("sb_secret_"))clientOptions.global={headers:{Authorization:""}};
  const db=createClient(url,secret,clientOptions as Parameters<typeof createClient>[2]);
  const action=typeof body.action==="string"?body.action:"";
+ if(action==="ensure_workspace_member"){
+  const match=/^Bearer ([A-Za-z0-9._~-]+)$/.exec(request.headers.get("authorization")??"");
+  if(!match)return reply({error:"Your session has expired. Sign in again."},401);
+  let claims:Record<string,unknown>;
+  try{
+   const verified=await jwtVerify(match[1],jwks,{issuer,audience:FIREBASE_PROJECT_ID,algorithms:["RS256"],clockTolerance:5});
+   claims=verified.payload as Record<string,unknown>;
+  }catch{return reply({error:"Your session has expired. Sign in again."},401);}
+  if(claims.sub!==uid)return reply({error:"Your account could not be verified."},401);
+  const email=typeof claims.email==="string"?claims.email.trim().toLowerCase():"";
+  if(!email||email.length>320||!email.includes("@"))return reply({error:"A valid account email is required to activate workspace access."},400);
+  const {data:existing,error:existingError}=await db.from("workspace_members").select("member_uid,email,display_name,role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();
+  if(existingError)throw existingError;
+  if(existing){
+   if(existing.status!=="active")return reply({error:"Your workspace membership is not active. Contact workspace support."},403);
+   return reply({membership:{role:existing.role,status:existing.status},created:false});
+  }
+  const {data:emailOwner,error:emailOwnerError}=await db.from("workspace_members").select("member_uid,role,status").eq("workspace_key","spark-ai").eq("email",email).maybeSingle();
+  if(emailOwnerError)throw emailOwnerError;
+  if(emailOwner&&emailOwner.member_uid!==uid)return reply({error:"This email is already linked to another workspace identity. Contact workspace support."},409);
+  const displayName=typeof claims.name==="string"?claims.name.trim().slice(0,120):"";
+  const {data:created,error:createError}=await db.from("workspace_members").insert({
+   workspace_key:"spark-ai",member_uid:uid,email,display_name:displayName,role:"member",status:"active"
+  }).select("role,status").single();
+  if(createError){
+   if(createError.code==="23505"){
+    const {data:raceWinner,error:raceError}=await db.from("workspace_members").select("member_uid,role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();
+    if(raceError)throw raceError;
+    if(raceWinner?.status==="active")return reply({membership:{role:raceWinner.role,status:raceWinner.status},created:false});
+   }
+   throw createError;
+  }
+  const {error:auditError}=await db.from("workspace_audit_log").insert({
+   workspace_key:"spark-ai",actor_uid:uid,action:"workspace_member_auto_provisioned",target_uid:uid,
+   metadata:{role:"member",source:"verified_firebase_id_token",email}
+  });
+  if(auditError)console.error("Workspace membership audit insert failed",auditError.message);
+  return reply({membership:{role:created.role,status:created.status},created:true},201);
+ }
  const userPortalActions=new Set(["list_shared_knowledge","get_shared_knowledge","list_support_tickets","get_support_ticket","create_support_ticket","reply_support_ticket","list_my_moderation_reports","get_my_moderation_report","create_moderation_report","list_verification_requests","get_verification_request","create_verification_request","create_verification_upload","confirm_verification_upload","withdraw_verification_request","resubmit_verification_request","get_settings","save_settings","save_preferences","list_conversations","create_conversation","get_conversation","archive_conversation","delete_conversation","restore_conversation","rename_conversation","list_saved_items","save_saved_item","update_saved_item","delete_saved_item","get_user_memory","set_user_memory_enabled","save_user_memory","delete_user_memory","clear_user_memory","get_model_policy","get_chat_status","prepare_chat","complete_chat","release_chat","save_assistant","list_workflows","save_workflow","list_workflow_versions","list_agents","save_agent"]);
  if(userPortalActions.has(action)){
   const {data:portalMember,error:portalMemberError}=await db.from("workspace_members").select("role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();
