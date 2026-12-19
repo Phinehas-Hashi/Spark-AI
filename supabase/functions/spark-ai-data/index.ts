@@ -69,7 +69,14 @@ Deno.serve(async(request:Request)=>{
   const {data:portalMember,error:portalMemberError}=await db.from("workspace_members").select("role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();
   if(portalMemberError)return reply({error:"User Portal membership could not be verified."},503);
   if(action==="get_model_policy"&&(!portalMember||portalMember.status!=="active"))return reply({error:"An active workspace membership is required to read model policy."},403);
-  if((portalMember?.role==="founder"||portalMember?.role==="admin")&&action!=="get_model_policy")return reply({error:"This account must use its dedicated private portal. User Portal access is restricted to Standard and Premium accounts."},403);
+  const sharedChatActions=new Set(["list_conversations","create_conversation","get_conversation","archive_conversation","delete_conversation","restore_conversation","rename_conversation","prepare_chat","complete_chat","release_chat","save_assistant"]);
+  const portalBoundChatActions=new Set(["prepare_chat","complete_chat","release_chat","save_assistant"]);
+  if((portalMember?.role==="founder"||portalMember?.role==="admin")&&action!=="get_model_policy"&&!sharedChatActions.has(action))return reply({error:"This account must use its dedicated private portal. User Portal services are restricted to Standard and Premium accounts."},403);
+  if(sharedChatActions.has(action)&&(!portalMember||portalMember.status!=="active"))return reply({error:"An active Spark AI workspace membership is required to use chat."},403);
+  if(portalBoundChatActions.has(action)){
+   const expectedPortal=portalMember?.role==="founder"?"founder":portalMember?.role==="admin"?"admin":"user";
+   if(body.portal!==expectedPortal)return reply({error:"The requested chat portal does not match the verified workspace role."},403);
+  }
   if(action==="list_shared_knowledge"){
    if(!portalMember||portalMember.role!=="member"||portalMember.status!=="active")return reply({error:"An active Standard or Premium workspace membership is required."},403);
    const {data:resources,error}=await db.from("shared_knowledge_resources").select("id,title,summary,category,tags,published_at,updated_at").eq("workspace_key","spark-ai").eq("status","published").order("published_at",{ascending:false}).limit(100);
