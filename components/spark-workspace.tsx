@@ -131,44 +131,29 @@ export default function SparkWorkspace() {
   }, [user, router]);
 
   useEffect(() => {
-    let active = true;
-    async function initializeWorkspace() {
-      if (!user) { setConversationId(null); setMessages([]); setWorkspaceError(""); setWorkspaceLoading(false); return; }
-      setWorkspaceLoading(true);setWorkspaceError("");
+    if (!user) { setConversationId(null); setConversations([]); setMessages([]); setWorkspaceError(""); setWorkspaceLoading(false); return; }
+    let live = true;
+    async function loadConversationIndex() {
+      setWorkspaceLoading(true);
+      setWorkspaceError("");
       try {
-        const token = await user.getIdToken();
-        const response = await fetch("/api/conversations", { headers: { Authorization: `Bearer ${token}` } });
-        if (!response.ok) throw new Error("Could not load conversations.");
+        const token = await user!.getIdToken();
+        const response = await fetch("/api/conversations", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
         const data = await response.json();
-        const savedConversations = Array.isArray(data.conversations) ? data.conversations : [];
-        if (!active) return;
-        setConversations(savedConversations);
-        let conversation = savedConversations[0];
-        if (!conversation) {
-          const createdResponse=await fetch("/api/conversations",{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({title:"New conversation"})});
-          const createdData=await createdResponse.json();
-          if(!createdResponse.ok||!createdData.conversation)throw new Error(createdData.error||"Could not create your first conversation.");
-          if(!active)return;
-          conversation=createdData.conversation;
-          setConversations([conversation]);
+        if (!response.ok) throw new Error(data.error || "Could not load conversations.");
+        const items = Array.isArray(data.conversations) ? data.conversations : [];
+        if (live) {
+          setConversations(items);
+          setConversationId(items[0]?.id ?? null);
         }
-        setConversationId(conversation.id);
-        const detail = await fetch(`/api/conversations/${conversation.id}`, { headers: { Authorization: `Bearer ${token}` } });
-        if (detail.ok) {
-          const saved = await detail.json();
-          setMessages((saved.messages ?? []).map((item: {id:string;role:"user"|"assistant";content:string}) => ({
-            id: item.id, role: item.role, parts: [{ type: "text" as const, text: item.content }],
-          })));
-        }
-      } catch (e) {
-        setWorkspaceError(e instanceof Error ? e.message : "Could not load your Spark AI workspace.");
-        console.error("Spark AI workspace initialization failed", e);
+      } catch (error) {
+        if (live) setWorkspaceError(error instanceof Error ? error.message : "Could not load conversation history.");
       } finally {
-        if (active) setWorkspaceLoading(false);
+        if (live) setWorkspaceLoading(false);
       }
     }
-    void initializeWorkspace();
-    return () => { active = false; };
+    void loadConversationIndex();
+    return () => { live = false; };
   }, [user, setMessages]);
 
 
@@ -406,7 +391,7 @@ export default function SparkWorkspace() {
               <p className="nav-label">{section}</p>
               {visibleItems.map(item => {
                 const Icon = item.icon;
-                return <button key={item.label} className={`nav-item ${active === item.label ? "active" : ""}`} onClick={() => { setActive(item.label); setMobileNav(false); }}>
+                return <button key={item.label} className={`nav-item ${active === item.label ? "active" : ""}`} onClick={() => { setActive(item.label); setMobileNav(false); if(item.label === "History") void refreshHistory(); }}>
                   <Icon size={17} strokeWidth={1.8} /><span>{item.label}</span>
                 </button>;
               })}
@@ -442,7 +427,7 @@ export default function SparkWorkspace() {
         </header>
 
         {active === "Workspace" ? (
-          <div className="workspace-content"><SparkChatPanel portal="user" /></div>
+          <div className="workspace-content"><SparkChatPanel portal="user" initialConversationId={conversationId} onConversationChange={setConversationId} /></div>
         ) : active === "Model Hub" ? (
           <div className="model-hub-page">
             <style jsx>{`
