@@ -7,6 +7,7 @@ import { ArrowUp, Bot, FileText, Menu, Mic, Paperclip, Plus, Square, X } from "l
 import { useSparkAuth } from "@/components/auth-provider";
 import { extractChatAttachment, type ChatAttachment } from "@/lib/knowledge/chat-attachment";
 import { DEFAULT_FREE_CHAT_MODEL, GROQ_MODEL_ID } from "@/lib/spark-ai/models";
+import SparkMarkdown from "@/components/spark-markdown";
 
 type Portal = "user" | "admin" | "founder";
 type Conversation = { id: string; title: string; updated_at?: string; last_message_at?: string };
@@ -224,7 +225,7 @@ export default function SparkChatPanel({ portal, initialConversationId, onConver
           <div className="chat-head-actions"><select className="chat-model" aria-label="Selected AI model" value={model} onChange={e => setModel(e.target.value)}><option value={GROQ_MODEL_ID}>GPT-OSS 120B · Groq</option></select></div>
         </header>
         <div className="chat-feed" ref={feedRef} aria-live="polite">
-          {loading ? <div className="chat-empty"><div className="chat-empty-icon"><Bot size={25}/></div><h2>Opening your workspace</h2><p>Loading your conversations and checking the chat connection.</p></div> : messages.length === 0 ? <div className="chat-empty"><div className="chat-empty-icon"><Bot size={25}/></div><h2>What can I help you with?</h2><p>Ask a question, work through an idea, or continue a project. Your conversation stays within this signed-in account.</p></div> : messages.map(message => <article key={message.id} className={`bubble-row ${message.role}`}><span className="bubble-label">{message.role === "user" ? "YOU" : "SPARK AI"}</span><div className="bubble">{message.parts.map((part, index) => part.type === "text" ? <p key={`${message.id}-${index}`}>{part.text}</p> : null)}</div></article>)}
+          {loading ? <div className="chat-empty"><div className="chat-empty-icon"><Bot size={25}/></div><h2>Opening your workspace</h2><p>Loading your conversations and checking the chat connection.</p></div> : messages.length === 0 ? <div className="chat-empty"><div className="chat-empty-icon"><Bot size={25}/></div><h2>What can I help you with?</h2><p>Ask a question, work through an idea, or continue a project. Your conversation stays within this signed-in account.</p></div> : messages.map(message => <article key={message.id} className={`bubble-row ${message.role}`}><span className="bubble-label">{message.role === "user" ? "YOU" : "SPARK AI"}</span><div className="bubble">{message.parts.map((part, index) => part.type === "text" ? (message.role === "assistant" ? <SparkMarkdown key={`${message.id}-${index}`} content={part.text}/> : <p key={`${message.id}-${index}`}>{part.text}</p>) : null)}</div></article>)}
           {status === "submitted" && <div className="chat-pending">Spark AI is preparing a response…</div>}
           {status === "streaming" && <div className="chat-pending">Spark AI is responding…</div>}
         </div>
