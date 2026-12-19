@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { ArrowUp, Bot, Check, ChevronDown, FileText, Menu, Mic, Paperclip, Plus, Search, Square, X } from "lucide-react";
+import { ArrowUp, Bot, FileText, Menu, Mic, Paperclip, Plus, Square, X } from "lucide-react";
 import { useSparkAuth } from "@/components/auth-provider";
 import { extractChatAttachment, type ChatAttachment } from "@/lib/knowledge/chat-attachment";
 import { DEFAULT_FREE_CHAT_MODEL, GROQ_MODEL_ID } from "@/lib/spark-ai/models";
@@ -202,7 +202,7 @@ export default function SparkChatPanel({ portal, initialConversationId, onConver
         .chat-composer-wrap{padding:10px clamp(12px,3vw,36px) 16px;background:linear-gradient(180deg,transparent,#101116 18%)}
         .chat-attachment{display:flex;align-items:center;gap:8px;margin:0 auto 8px;max-width:820px;padding:8px 11px;border:1px solid #51452f;border-radius:9px;color:#e2c27c;font-size:10px}
         .chat-composer{max-width:900px;margin:auto;border:1px solid #393943;border-radius:16px;background:#1a1b22;box-shadow:0 8px 28px #0005;padding:10px 12px 8px}
-        .chat-composer textarea{display:block;width:100%;resize:none;max-height:160px;min-height:48px;background:transparent;border:0;outline:0;color:#f1eee8;font:13px/1.6 inherit;padding:5px 4px}
+        .chat-composer textarea{display:block;width:100%;resize:none;max-height:160px;min-height:48px;background:transparent;border:0;outline:0;color:#f1eee8;font-family:inherit;font-size:13px;line-height:1.6;padding:5px 4px}
         .chat-composer textarea::placeholder{color:#777985}.composer-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:7px}
         .composer-tools{display:flex;align-items:center;gap:5px}.chat-tool{height:34px;min-width:34px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;border-radius:9px;background:transparent;color:#aaaab3;padding:0 9px;font-size:10px}
         .chat-tool:hover{background:#272830;color:#e5c77f}.send-button{width:37px;height:37px;border:0;border-radius:12px;background:#d6ad63;color:#17130c;display:grid;place-items:center}
@@ -237,7 +237,7 @@ export default function SparkChatPanel({ portal, initialConversationId, onConver
             <textarea value={draft} onChange={e => setDraft(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }} placeholder="Message Spark AI…" aria-label="Message Spark AI" rows={2} />
             <div className="composer-bottom">
               <div className="composer-tools">
-                <label className="chat-tool" title="Attach a document"><Paperclip size={16}/><input type="file" accept=".pdf,.txt,.md,.csv,application/pdf,text/plain,text/markdown,text/csv" disabled={attachmentBusy} style={{display:"none"}} onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ""; if (file) void chooseAttachment(file); }}/></label>
+                <label className="chat-tool" title="Attach a document" aria-label="Attach a document"><Paperclip size={16}/><input type="file" accept=".pdf,.txt,.md,.csv,application/pdf,text/plain,text/markdown,text/csv" disabled={attachmentBusy} style={{display:"none"}} onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ""; if (file) void chooseAttachment(file); }}/></label>
                 <button className="chat-tool" onClick={startVoice} aria-label="Voice to text" title="Voice to text"><Mic size={16}/>{voiceActive ? "Listening…" : ""}</button>
                 {status === "streaming" ? <button className="chat-tool" onClick={() => stop()} aria-label="Stop response"><Square size={13}/></button> : null}
               </div>
