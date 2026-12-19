@@ -1,0 +1,48 @@
+name: Spark AI CI
+
+on:
+  push:
+    branches:
+      - main
+      - "design/**"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install
+      - name: Dependency audit summary
+        run: |
+          npm audit --json > /tmp/npm-audit.json || true
+          if [ -s /tmp/npm-audit.json ]; then node -e 'const report=require("/tmp/npm-audit.json"); const items=Object.entries(report.vulnerabilities||{}); console.log("Dependency audit:", JSON.stringify(report.metadata?.vulnerabilities||{})); for(const [name,item] of items) console.log(name+" | "+item.severity+" | direct="+item.isDirect+" | fix="+JSON.stringify(item.fixAvailable)+" | advisories="+JSON.stringify(item.via));'; else echo "Dependency audit report unavailable"; fi
+      - name: Type check
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Production build
+        run: npm run build
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check Administrator Edge Function
+        run: deno check --no-lock --node-modules-dir=auto supabase/functions/spark-ai-admin/index.ts
+      - name: Check User Data Edge Function
+        run: deno check --no-lock --node-modules-dir=auto supabase/functions/spark-ai-data/index.ts
+      - name: Check Retention Edge Function
+        run: deno check --no-lock --node-modules-dir=auto supabase/functions/spark-ai-retention/index.ts
+      - name: Check Knowledge Edge Function
+        run: deno check --no-lock --node-modules-dir=auto supabase/functions/spark-ai-knowledge/index.ts
