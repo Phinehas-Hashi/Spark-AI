@@ -189,3 +189,22 @@ button{color:inherit;cursor:pointer}
  .message-row{padding:14px}
 }
 @media(prefers-reduced-motion:reduce){.voice-active svg{animation:none}}
+
+
+/* Shared Spark AI feedback and confirmation language */
+.settings-notice,.kb-notice,.vc-notice,.studio-status,
+[role="status"].chat-helper-note{border:1px solid #655438!important;background:linear-gradient(120deg,#d6ad6312,#9c83ef08)!important;color:#e2d0a7!important;border-radius:11px!important}
+.settings-error,.kb-error,.vc-error,.studio-error,.chat-error,
+[role="alert"].history-error,[role="alert"].usage-error{border:1px solid #76504b!important;background:linear-gradient(120deg,#2a1d20,#21191e)!important;color:#f0c7c1!important;border-radius:11px!important}
+.spark-dialog-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:#050509c9;backdrop-filter:blur(9px)}
+.spark-confirm-dialog{width:min(100%,430px);padding:25px;border:1px solid #4a4140;border-radius:19px;background:linear-gradient(145deg,#1b1b23,#111218);box-shadow:0 28px 90px #000b,0 0 40px #d6ad630a;color:#f1eee7}
+.spark-dialog-icon{width:43px;height:43px;display:grid;place-items:center;border:1px solid #795c3e;border-radius:13px;background:#d6ad6314;color:#e5c27e;margin-bottom:17px}
+.spark-dialog-kicker{font-size:9px;letter-spacing:1.7px;font-weight:750;color:#c5a46a;margin:0 0 8px}
+.spark-confirm-dialog h2{font:700 21px Manrope,sans-serif;letter-spacing:-.5px;margin:0 0 9px}
+.spark-confirm-dialog>p:not(.spark-dialog-kicker){font-size:12px;line-height:1.75;color:#aaa8b1;margin:0}
+.spark-dialog-actions{display:flex;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:23px}
+.spark-dialog-secondary,.spark-dialog-danger{min-height:39px;padding:9px 13px;border-radius:9px;font-size:11px;font-weight:650}
+.spark-dialog-secondary{border:1px solid #44434d;background:#1a1b22;color:#d7d3ca}
+.spark-dialog-danger{border:1px solid #9b6258;background:#472b2b;color:#f4d3cd}
+.spark-dialog-danger:disabled,.spark-dialog-secondary:disabled{opacity:.55;cursor:wait}
+@media(max-width:520px){.spark-confirm-dialog{padding:21px;border-radius:16px}.spark-dialog-actions{display:grid;grid-template-columns:1fr 1fr}.spark-dialog-actions button{width:100%}}
