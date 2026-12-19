@@ -16,7 +16,7 @@ The User Portal is the root experience at `/`; privileged accounts are redirecte
 
 - Premium charcoal, gold and violet interface with responsive workspace layout.
 - Authenticated chat workspace with owner-scoped conversations and a right-side model/usage panel.
-- Five free-model catalogue entries with live zero-price checks and database/server-side model allowlisting.
+- Five model catalogue entries with direct-provider availability checks and database/server-side model allowlisting; only Groq is currently wired directly.
 - Model Hub capability filters and provider data-handling notices.
 - AI Studio: Code Studio, Document Lab, Data & Analyse, Image Studio prompt design and App Builder briefs.
 - Six specialist agent starters and private agent drafts; execution remains disabled.
@@ -39,7 +39,7 @@ The current catalogue contains:
 - `stealth/glyph-cluster`
 - `subquadratic/subq-savant-1.4`
 
-All five currently appear with zero input and output price in the Vercel AI Gateway catalogue. Zero price is not a privacy guarantee. None currently advertises both zero-data-retention and no-training protection. Do not submit sensitive or confidential information.
+Chat routes directly to Groq GPT-OSS 120B. The Groq Free plan is rate-limited; Developer plan usage is billed. Preview chat requires explicit Free-plan confirmation. Paid fallback is disabled. Provider data-handling terms apply; do not submit sensitive or confidential information.
 
 Paid models and paid fallbacks remain blocked. Chat remains disabled until both the environment gate and database control are explicitly enabled after readiness approval. No provider request should occur while either gate is closed.
 
@@ -49,7 +49,7 @@ Paid models and paid fallbacks remain blocked. Chat remains disabled until both 
 - React 19
 - TypeScript
 - Vercel AI SDK 7
-- Vercel AI Gateway
+- Direct Groq API
 - Firebase Authentication
 - Isolated Spark AI Supabase project
 - Custom CSS design system and Lucide icons
