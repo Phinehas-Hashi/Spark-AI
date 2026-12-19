@@ -24,7 +24,8 @@ export function AuthProvider({children}:{children:React.ReactNode}){
       const key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
       if(!url||!key)throw new Error("Spark AI workspace access is not configured.");
       const token=await next.getIdToken();
-      const response=await fetch(`${url.replace(/\\/$/,"")}/functions/v1/spark-ai-data`,{
+      const baseUrl=url.endsWith("/")?url.slice(0,-1):url;
+      const response=await fetch(`${baseUrl}/functions/v1/spark-ai-data`,{
        method:"POST",
        headers:{apikey:key,Authorization:`Bearer ${token}`,"Content-Type":"application/json"},
        body:JSON.stringify({action:"ensure_workspace_member"}),
