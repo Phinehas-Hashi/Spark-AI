@@ -208,3 +208,43 @@ button{color:inherit;cursor:pointer}
 .spark-dialog-danger{border:1px solid #9b6258;background:#472b2b;color:#f4d3cd}
 .spark-dialog-danger:disabled,.spark-dialog-secondary:disabled{opacity:.55;cursor:wait}
 @media(max-width:520px){.spark-confirm-dialog{padding:21px;border-radius:16px}.spark-dialog-actions{display:grid;grid-template-columns:1fr 1fr}.spark-dialog-actions button{width:100%}}
+
+
+/* User Portal: consistent, human-readable feedback surfaces */
+.app-shell [role="status"]{
+ border:1px solid #5c503b!important;
+ background:linear-gradient(115deg,#d6ad6310,#9c83ef08)!important;
+ color:#d8c9a8!important;border-radius:11px!important;
+}
+.app-shell [role="alert"]{
+ border:1px solid #684541!important;
+ background:linear-gradient(115deg,#2a1d20,#1d191f)!important;
+ color:#e8c6c1!important;border-radius:11px!important;
+}
+.app-shell [role="status"] a,.app-shell [role="status"] button{color:#edcb88}
+.app-shell [role="alert"] button{color:#f0c9c2}
+.app-shell button:focus-visible,.app-shell a:focus-visible,.app-shell input:focus-visible,
+.app-shell textarea:focus-visible,.app-shell select:focus-visible{
+ outline:2px solid #d6ad63!important;outline-offset:3px
+}
+.workspace-content.has-conversation{padding-top:25px}
+.workspace-content.has-conversation .welcome-row{height:36px}
+.workspace-content.has-conversation .welcome-orb{transform:scale(.72);transform-origin:right center}
+.workspace-content.has-conversation .hero-copy{margin:7px 0 17px}
+.workspace-content.has-conversation .hero-copy h1{font-size:clamp(25px,3vw,34px);letter-spacing:-1.4px}
+.workspace-content.has-conversation .hero-copy p{font-size:11px;margin-top:5px}
+.workspace-content.has-conversation .quick-section{display:none}
+.workspace-content.has-conversation .conversation-feed{max-height:min(52vh,620px);min-height:170px;scrollbar-width:thin;scrollbar-color:#4a4145 transparent;padding:8px 4px 12px}
+.workspace-content.has-conversation .workspace-side-panel{top:14px}
+.message-actions{gap:7px;flex-wrap:wrap}
+.save-response{min-height:31px;padding:7px 10px}
+@media(max-width:850px){
+ .workspace-content.has-conversation{padding-top:19px}
+ .workspace-content.has-conversation .conversation-feed{max-height:52vh}
+}
+@media(max-width:560px){
+ .workspace-content.has-conversation .hero-copy h1{font-size:27px}
+ .workspace-content.has-conversation .hero-copy p{max-width:100%}
+ .workspace-content.has-conversation .conversation-feed{max-height:48vh;min-height:130px}
+ .workspace-content.has-conversation .workspace-side-panel{margin-top:18px}
+}
