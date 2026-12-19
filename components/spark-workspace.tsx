@@ -22,7 +22,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   Activity, ArrowUp, Bot, BookOpen, BrainCircuit, ChevronRight,
   Code2, FileText, FolderOpen, Globe2, History, Layers3, Menu, MessageSquare,
-  Paperclip, Plus, Send, Settings2, Sparkles, WandSparkles, LogOut, UserRound,
+  Paperclip, Plus, Send, Settings2, Sparkles, WandSparkles, LogOut, UserRound, Mic,
   Bookmark, ShieldCheck, Flag, X, Zap
 } from "lucide-react";
 
@@ -68,6 +68,8 @@ export default function SparkWorkspace() {
   const filteredModelHub=modelFilter==="All Models"?modelHub:modelHub.filter(model=>{const caps=(model.capabilities||[]).map(value=>value.toLowerCase());if(modelFilter==="Coding")return caps.includes("coding");if(modelFilter==="Reasoning")return caps.includes("reasoning");if(modelFilter==="Vision & Files")return caps.includes("vision")||caps.includes("files");if(modelFilter==="Tool Use")return caps.includes("tools")||caps.includes("tool-use");return true;});
   const [mobileNav, setMobileNav] = useState(false);
   const [prompt, setPrompt] = useState("");
+  const [voiceListening,setVoiceListening]=useState(false);
+  const [voiceNotice,setVoiceNotice]=useState("");
   const [chatAvailable,setChatAvailable]=useState(false);
   const [chatStatusLoading,setChatStatusLoading]=useState(true);
   const [chatStatusMessage,setChatStatusMessage]=useState("Checking chat availability…");
@@ -235,6 +237,30 @@ export default function SparkWorkspace() {
   if (configurationError) return <main className="auth-shell"><div className="auth-panel"><h1>Authentication setup required.</h1><p>{configurationError}</p></div></main>;
   if (!user) return <AuthScreen />;
 
+  const startVoiceInput = () => {
+    const speechWindow = window as Window & { SpeechRecognition?: new () => {
+      lang:string; interimResults:boolean; continuous:boolean;
+      onresult:((event:{results:ArrayLike<ArrayLike<{transcript:string}>>;resultIndex:number})=>void)|null;
+      onerror:((event:{error:string})=>void)|null; onend:(()=>void)|null; start:()=>void; stop:()=>void;
+    }; webkitSpeechRecognition?: new () => {
+      lang:string; interimResults:boolean; continuous:boolean;
+      onresult:((event:{results:ArrayLike<ArrayLike<{transcript:string}>>;resultIndex:number})=>void)|null;
+      onerror:((event:{error:string})=>void)|null; onend:(()=>void)|null; start:()=>void; stop:()=>void;
+    }};
+    const Recognition=speechWindow.SpeechRecognition||speechWindow.webkitSpeechRecognition;
+    if(!Recognition){setVoiceNotice("Voice input is not supported by this browser. You can continue typing.");return;}
+    setVoiceNotice("");
+    const recognition=new Recognition();
+    recognition.lang=personalization.language==="sw"?"sw-KE":"en-US";
+    recognition.interimResults=true;recognition.continuous=false;
+    recognition.onresult=(event)=>{
+      const transcript=Array.from(event.results).slice(event.resultIndex).map(result=>result[0]?.transcript||"").join(" ").trim();
+      if(transcript)setPrompt(current=>(current?current+" ":"")+transcript);
+    };
+    recognition.onerror=(event)=>{setVoiceNotice(event.error==="not-allowed"?"Microphone permission was not granted. Allow microphone access in your browser settings, or type your message.":"Voice input ended. You can try again or continue typing.");setVoiceListening(false);};
+    recognition.onend=()=>setVoiceListening(false);
+    try{recognition.start();setVoiceListening(true);}catch{setVoiceListening(false);setVoiceNotice("Voice input could not start. Check microphone access and try again.");}
+  };
   const submit = () => {
     const text = prompt.trim();
     if ((!text&&!attachedFile) || status !== "ready" || !conversationId || !chatAvailable) return;
@@ -472,7 +498,9 @@ export default function SparkWorkspace() {
                 <textarea value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }} placeholder={chatAvailable?"Ask Spark anything. Explore an idea, solve a problem, or build something…":"Chat is paused while preview readiness safeguards are being completed. You can prepare a draft here."} rows={3} aria-label="Message Spark AI" />
                 <div className="composer-footer">
                   <div className="composer-tools">
-                    <label className="tool-button" style={{position:"relative",overflow:"hidden",cursor:"pointer"}} aria-label="Attach a PDF, text, Markdown or CSV file"><Paperclip size={16}/><span>{attachmentLoading?"Reading…":"Attach"}</span><input type="file" style={{position:"absolute",inset:0,opacity:0,width:"100%",height:"100%",cursor:"pointer"}} accept=".pdf,.txt,.md,.csv,application/pdf,text/plain,text/markdown,text/csv" disabled={attachmentLoading} onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value="";if(file)void handleAttachment(file);}}/></label>
+                    <label className="tool-button composer-tool" style={{position:"relative",overflow:"hidden",cursor:"pointer"}} aria-label="Attach a PDF, text, Markdown or CSV file" title="Attach a document"><Paperclip size={16}/><span>{attachmentLoading?"Reading…":"Upload"}</span><input type="file" style={{position:"absolute",inset:0,opacity:0,width:"100%",height:"100%",cursor:"pointer"}} accept=".pdf,.txt,.md,.csv,application/pdf,text/plain,text/markdown,text/csv" disabled={attachmentLoading} onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value="";if(file)void handleAttachment(file);}}/></label>
+                    <button type="button" className="tool-button composer-tool" disabled title="Web search is not connected in this preview"><Globe2 size={16}/><span>Web search · soon</span></button>
+                    <button type="button" className={"tool-button composer-tool"+(voiceListening?" voice-active":"")} onClick={startVoiceInput} disabled={voiceListening} aria-label="Dictate a message" title="Speak your message"><Mic size={16}/><span>{voiceListening?"Listening…":"Voice"}</span></button>
                   </div>
                   <div className="send-group">
                     <span className="enter-hint">{status === "streaming" ? "Generating…" : "↵ to send"}</span>
