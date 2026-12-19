@@ -69,7 +69,7 @@ Deno.serve(async(request:Request)=>{
   const {data:portalMember,error:portalMemberError}=await db.from("workspace_members").select("role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();
   if(portalMemberError)return reply({error:"User Portal membership could not be verified."},503);
   if(action==="get_model_policy"&&(!portalMember||portalMember.status!=="active"))return reply({error:"An active workspace membership is required to read model policy."},403);
-  const sharedChatActions=new Set(["list_conversations","create_conversation","get_conversation","archive_conversation","delete_conversation","restore_conversation","rename_conversation","prepare_chat","complete_chat","release_chat","save_assistant"]);
+  const sharedChatActions=new Set(["get_chat_status","list_conversations","create_conversation","get_conversation","archive_conversation","delete_conversation","restore_conversation","rename_conversation","prepare_chat","complete_chat","release_chat","save_assistant"]);
   const portalBoundChatActions=new Set(["prepare_chat","complete_chat","release_chat","save_assistant"]);
   if((portalMember?.role==="founder"||portalMember?.role==="admin")&&action!=="get_model_policy"&&!sharedChatActions.has(action))return reply({error:"This account must use its dedicated private portal. User Portal services are restricted to Standard and Premium accounts."},403);
   if(sharedChatActions.has(action)&&(!portalMember||portalMember.status!=="active"))return reply({error:"An active Spark AI workspace membership is required to use chat."},403);
