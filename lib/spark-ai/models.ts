@@ -1,3 +1,5 @@
+export const GROQ_MODEL_ID = "groq/openai/gpt-oss-120b";
+
 export const FREE_CHAT_MODELS = [
   {
     id: "nvidia/nemotron-3.5-lightning-free",
@@ -30,14 +32,14 @@ export const FREE_CHAT_MODELS = [
     dataNotice: "Provider does not advertise zero-data-retention or no-training protections; treat prompts and outputs as potentially retained and used for improvement.",
   },
   {
-    id: "stealth/glyph-cluster",
-    name: "Glyph Cluster",
-    provider: "Stealth",
-    note: "Early-access reasoning model with tool-use support.",
-    capabilities: ["Reasoning", "Tool use"],
-    contextWindow: 256_000,
-    maxOutputTokens: 256_000,
-    dataNotice: "Provider states that prompts and outputs are retained.",
+    id: GROQ_MODEL_ID,
+    name: "GPT-OSS 120B",
+    provider: "Groq",
+    note: "Open-weight reasoning and general-purpose model served directly through Groq.",
+    capabilities: ["Reasoning", "Coding", "Tool use"],
+    contextWindow: 131_072,
+    maxOutputTokens: 65_536,
+    dataNotice: "Groq Free plan is rate-limited; provider data-handling terms apply. Do not submit sensitive or confidential information.",
   },
   {
     id: "subquadratic/subq-savant-1.4",
@@ -51,7 +53,7 @@ export const FREE_CHAT_MODELS = [
   },
 ] as const;
 
-export const DEFAULT_FREE_CHAT_MODEL = FREE_CHAT_MODELS[0].id;
+export const DEFAULT_FREE_CHAT_MODEL = GROQ_MODEL_ID;
 export type FreeChatModelId = (typeof FREE_CHAT_MODELS)[number]["id"];
 
 export function isFreeChatModel(value: unknown): value is FreeChatModelId {
@@ -59,4 +61,4 @@ export function isFreeChatModel(value: unknown): value is FreeChatModelId {
 }
 
 export const MODEL_DATA_HANDLING_NOTICE =
-  "All five models are currently listed at zero input and output price in Vercel AI Gateway. Zero price is not a privacy guarantee: none currently advertises both zero-data-retention and no-training protection. Do not submit sensitive, confidential or personal records.";
+  "Spark AI routes chat directly to Groq's Free plan when the provider account remains on that plan. Free access is rate-limited and shared at organization level; limits can change. A Groq Developer plan is billable. Paid fallbacks are disabled. Provider data-retention terms still apply, so do not submit sensitive, confidential or personal records.";
