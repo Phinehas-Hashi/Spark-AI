@@ -23,6 +23,20 @@ Deno.serve(async(req:Request)=>{
  try{
   const {data:m,error:me}=await db.from("workspace_members").select("member_uid,email,display_name,role,status").eq("workspace_key","spark-ai").eq("member_uid",uid).maybeSingle();if(me)throw me;
   const active=m?.status==="active",founder=active&&m.role==="founder",admin=active&&m.role==="admin";
+  if(action==="get_model_policy"){
+   if(!active)return reply({error:"An active Spark AI workspace membership is required to read model policy."},403);
+   // Model activation remains deliberately locked until Founder Portal acceptance.
+   // The explicit policy response lets the catalogue render blocked entries without
+   // treating a missing administration action as an authorization or data-load failure.
+   return reply({
+    allowedModelIds:[],
+    pricingPolicy:"free_only",
+    paidModelsAllowed:false,
+    paidFallbacksAllowed:false,
+    chatEnabled:false,
+    activationStatus:"locked_pending_portal_acceptance"
+   });
+  }
   if(action==="list_my_invitations"){
    if(!verified||!email)return reply({error:"Verify your email before checking invitations."},403);
    const {data,error}=await db.from("workspace_invitations").select("id,email,role,expires_at,created_at").eq("workspace_key","spark-ai").eq("status","pending").gt("expires_at",new Date().toISOString()).ilike("email",email).order("created_at",{ascending:false}).limit(10);if(error)throw error;
