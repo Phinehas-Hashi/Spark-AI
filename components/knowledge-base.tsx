@@ -52,6 +52,7 @@ export default function KnowledgeBase({chatAvailable,onUsePrompt}:{chatAvailable
   const [workingId, setWorkingId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [pendingDelete,setPendingDelete]=useState<KnowledgeDocument|null>(null);
 
   const token = useCallback(async () => user ? user.getIdToken() : "", [user]);
 
@@ -186,7 +187,13 @@ export default function KnowledgeBase({chatAvailable,onUsePrompt}:{chatAvailable
   };
 
   const remove = async (doc: KnowledgeDocument) => {
-    if (!user || !window.confirm(`Delete “${doc.title}” and its stored file and extracted text?`)) return;
+    if (!user) return;
+    setPendingDelete(doc);
+  };
+
+  const confirmRemove = async () => {
+    const doc=pendingDelete;
+    if(!user||!doc)return;
     setWorkingId(doc.id); setError(""); setNotice("");
     try {
       const response = await fetch(`/api/knowledge/${doc.id}`, {
@@ -197,6 +204,7 @@ export default function KnowledgeBase({chatAvailable,onUsePrompt}:{chatAvailable
       if (!response.ok) throw new Error(data.error || "Could not delete this document.");
       setDocuments(current => current.filter(item => item.id !== doc.id));
       setResults(current => current.filter(item => item.document_id !== doc.id));
+      setPendingDelete(null);
       setNotice("Document and indexed content deleted.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not delete this document.");
@@ -318,6 +326,7 @@ export default function KnowledgeBase({chatAvailable,onUsePrompt}:{chatAvailable
         </div>
       </>}
 
+      {pendingDelete&&<div className="spark-dialog-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setPendingDelete(null);}}><section className="spark-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="kb-delete-title"><div className="spark-dialog-icon"><Trash2 size={19}/></div><p className="spark-dialog-kicker">DOCUMENT REMOVAL</p><h2 id="kb-delete-title">Delete this document?</h2><p>“{pendingDelete.title}” and its stored file, extracted text and indexed passages will be permanently removed. This cannot be undone.</p><div className="spark-dialog-actions"><button className="spark-dialog-secondary" onClick={()=>setPendingDelete(null)}>Keep document</button><button className="spark-dialog-danger" onClick={()=>void confirmRemove()} disabled={workingId===pendingDelete.id}>{workingId===pendingDelete.id?"Deleting…":"Delete document"}</button></div></section></div>}
       <div className="kb-layout"><section className="kb-docs-wrap">
       <div className="kb-section-head"><strong>YOUR DOCUMENTS</strong><span>{documents.length} / 100 stored</span></div>
       <div className="kb-docs">
