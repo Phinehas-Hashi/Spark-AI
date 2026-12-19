@@ -7,7 +7,8 @@ begin;
 insert into spark_ai.workspace_members
   (workspace_key,member_uid,email,display_name,role,status)
 values
-  ('spark-ai','__founder_member_rpc_test__','founder-member-rpc-test@example.invalid','Founder RPC Test Member','member','active');
+  ('spark-ai','__founder_member_rpc_test__','founder-member-rpc-test@example.invalid','Founder RPC Test Member','member','active'),
+  ('spark-ai','__founder_admin_rpc_test__','founder-admin-rpc-test@example.invalid','Founder RPC Test Admin','admin','active');
 
 set local role service_role;
 
@@ -24,6 +25,18 @@ begin
    limit 1;
   if v_founder_uid is null then
     raise exception 'TEST FAILED: no active Founder exists in this isolated test database.';
+  end if;
+
+  v_result := spark_ai.manage_workspace_member(
+    '__founder_admin_rpc_test__','__founder_member_rpc_test__','set_member_status',null,'suspended');
+  if v_result->>'ok'<>'false' or v_result->>'code'<>'forbidden' then
+    raise exception 'TEST FAILED: Administrator must not manage workspace members: %',v_result;
+  end if;
+
+  v_result := spark_ai.manage_workspace_member(
+    '__founder_member_rpc_test__','__founder_member_rpc_test__','set_member_status',null,'suspended');
+  if v_result->>'ok'<>'false' or v_result->>'code'<>'forbidden' then
+    raise exception 'TEST FAILED: Standard member must not manage workspace members: %',v_result;
   end if;
 
   select count(*) into v_audit_before
@@ -75,6 +88,10 @@ begin
 
   if exists(select 1 from spark_ai.workspace_members where member_uid='__founder_member_rpc_test__') then
     raise exception 'TEST FAILED: workspace membership was not removed.';
+  end if;
+
+  if not exists(select 1 from spark_ai.workspace_members where member_uid='__founder_admin_rpc_test__' and role='admin' and status='active') then
+    raise exception 'TEST FAILED: denied Administrator action changed the test account.';
   end if;
 end;
 $test$;
