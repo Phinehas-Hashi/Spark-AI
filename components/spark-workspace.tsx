@@ -474,7 +474,7 @@ export default function SparkWorkspace() {
               <span className="routing-note"><Zap size={13} /> Zero-listed-price models only</span>
             </div>
             {modelHubError&&<div role="alert" style={{padding:"9px 11px",margin:"-8px 0 14px",border:"1px solid #754b4b",borderRadius:8,background:"#241819",color:"#e7b4b4",fontSize:10}}>Approved model catalogue could not be checked: {modelHubError}. Open Model Hub to retry.</div>}
-            <p style={{margin:"-12px 0 18px",fontSize:10,lineHeight:1.6,color:"#9294a0"}}>Models appear here only when live pricing and workspace policy allow them. Provider retention and training protections vary; do not submit sensitive or confidential information.</p>
+            <p style={{margin:"-12px 0 18px",fontSize:10,lineHeight:1.6,color:"#9294a0"}}>Only models that meet the workspace’s live pricing and access checks appear here. A quick privacy note: provider data-handling practices vary, so keep passwords, personal records and confidential business information out of prompts.</p>
             <div role="status" style={{padding:"10px 12px",margin:"0 0 12px",border:"1px solid #51452f",borderRadius:8,background:"#d6ad630b",color:"#d7bd84",fontSize:10,lineHeight:1.6}}>{chatStatusLoading?"Checking chat availability…":chatStatusMessage}</div>
             {useKnowledgeBaseContext&&<div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,padding:"9px 12px",margin:"0 0 10px",border:"1px solid #51452f",borderRadius:8,background:"#d6ad630b",color:"#e3c47f",fontSize:10}}><span><BookOpen size={13} style={{display:"inline",verticalAlign:"middle",marginRight:6}}/>Private Knowledge Base context is enabled for this conversation.</span><button onClick={()=>setUseKnowledgeBaseContext(false)} style={{border:"1px solid #51452f",borderRadius:6,padding:"5px 8px",background:"#17181f",color:"#d8c18d"}}>Turn off</button></div>}
             {workspaceError&&<div className="chat-error" role="alert">{workspaceError}</div>}
@@ -502,7 +502,7 @@ export default function SparkWorkspace() {
 
             <div className="composer-wrap">
               <div className="composer">
-                <textarea value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }} placeholder={chatAvailable?"Ask Spark anything. Explore an idea, solve a problem, or build something…":"Chat is paused while preview readiness safeguards are being completed. You can prepare a draft here."} rows={3} aria-label="Message Spark AI" />
+                <textarea value={prompt} onChange={e => setPrompt(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }} placeholder={chatAvailable?"Ask Spark anything. Explore an idea, solve a problem, or build something…":"Chat is temporarily unavailable while workspace checks are completed. You can still prepare your message here."} rows={3} aria-label="Message Spark AI" />
                 <div className="composer-footer">
                   <div className="composer-tools">
                     <label className="tool-button composer-tool" style={{position:"relative",overflow:"hidden",cursor:"pointer"}} aria-label="Attach a PDF, text, Markdown or CSV file" title="Attach a document"><Paperclip size={16}/><span>{attachmentLoading?"Reading…":"Upload"}</span><input type="file" style={{position:"absolute",inset:0,opacity:0,width:"100%",height:"100%",cursor:"pointer"}} accept=".pdf,.txt,.md,.csv,application/pdf,text/plain,text/markdown,text/csv" disabled={attachmentLoading} onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value="";if(file)void handleAttachment(file);}}/></label>
@@ -552,7 +552,7 @@ export default function SparkWorkspace() {
               </section>
               <section className="workspace-side-card">
                <p className="workspace-side-title"><ShieldCheck size={11} style={{display:"inline",verticalAlign:"middle",marginRight:5}}/> PRIVACY & SAFETY</p>
-               <p className="side-footnote">Your conversations and files are account-scoped. Saved memory is opt-in. Current free model providers do not advertise complete no-retention and no-training guarantees.</p>
+               <p className="side-footnote">Your conversations and files are tied to your account, and saved memory is optional. The available model providers do not currently guarantee both zero data retention and no training. For sensitive work, avoid sharing confidential details.</p>
                <button className="side-link" onClick={()=>setActive("Settings")}>Privacy controls <ChevronRight size={13}/></button>
               </section>
              </aside>
