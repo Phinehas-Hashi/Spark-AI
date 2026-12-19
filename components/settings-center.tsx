@@ -47,6 +47,8 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
  const [memoryDeleteId,setMemoryDeleteId]=useState<string|null>(null);
  const [clearMemoryConfirm,setClearMemoryConfirm]=useState(false);
 
+ useEffect(()=>{if(availableModelIds.length&&!availableModelIds.includes(defaultModel)){setDefaultModel(availableModelIds.includes(DEFAULT_FREE_CHAT_MODEL)?DEFAULT_FREE_CHAT_MODEL:availableModelIds[0]);}},[availableModelIds,defaultModel]);
+
  useEffect(()=>{
   if(!user)return;
   let cancelled=false;
@@ -111,7 +113,7 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
    const token=await user.getIdToken();
    const response=await fetch("/api/settings",{method:"PUT",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(availableModelIds.includes(defaultModel)?{workspaceName:workspaceName.trim(),defaultModel,personalization,notifications}:{personalization})});
    const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not save preferences.");
-   if(availableModelIds.includes(defaultModel))onDefaultModelChange(defaultModel);onPersonalizationChange(personalization);setNotice(availableModelIds.includes(defaultModel)?"AI preferences and default model saved.":"AI preferences saved. The default model was left unchanged because it is not currently verified as zero-priced.");
+   if(availableModelIds.includes(defaultModel))onDefaultModelChange(defaultModel);onPersonalizationChange(personalization);setNotice(availableModelIds.includes(defaultModel)?"AI preferences and default model saved.":"AI preferences saved. The default model was left unchanged because it is not currently available on the provider free tier.");
   }catch(e){setError(e instanceof Error?e.message:"Could not save preferences.")}
   finally{setSaving(false)}
  };
@@ -199,7 +201,7 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
   {activeTab==="AI Preferences"&&<section className="settings-panel">
    <h2 className="panel-title">AI preferences</h2><p className="panel-description">Set the default model and the response style Spark AI should use across new conversations.</p>
    <div className="field-grid">
-    <div className="field full"><label htmlFor="spark-default-model">Default model</label><select id="spark-default-model" value={defaultModel} onChange={event=>setDefaultModel(event.target.value)}>{FREE_CHAT_MODELS.map(model=><option key={model.id} value={model.id} disabled={!availableModelIds.includes(model.id)}>{model.name} — {model.provider}{availableModelIds.includes(model.id)?"":" · unavailable"}</option>)}</select><small>{modelHubLoading?"Checking live pricing and workspace approval…":availableModelIds.length?"Only models with verified zero input and output pricing can be selected. Blocked models remain visible for reference.":"No model currently passes live zero-price verification. You can still save your other preferences."}</small></div>
+    <div className="field full"><label htmlFor="spark-default-model">Default model</label><select id="spark-default-model" value={defaultModel} onChange={event=>setDefaultModel(event.target.value)}>{FREE_CHAT_MODELS.map(model=><option key={model.id} value={model.id} disabled={!availableModelIds.includes(model.id)}>{model.name} — {model.provider}{availableModelIds.includes(model.id)?"":" · unavailable"}</option>)}</select><small>{modelHubLoading?"Checking provider availability and workspace approval…":availableModelIds.length?"Only models with verified free-tier access can be selected. Blocked models remain visible for reference.":"No model currently passes direct provider availability check. You can still save your other preferences."}</small></div>
     <div className="field"><label htmlFor="spark-tone">Tone</label><select id="spark-tone" value={personalization.tone} onChange={event=>setPersonalization(value=>({...value,tone:event.target.value}))}><option value="balanced">Balanced</option><option value="formal">Formal</option><option value="friendly">Friendly</option><option value="direct">Direct</option><option value="creative">Creative</option></select></div>
     <div className="field"><label htmlFor="spark-response-style">Response detail</label><select id="spark-response-style" value={personalization.responseStyle} onChange={event=>setPersonalization(value=>({...value,responseStyle:event.target.value}))}><option value="clear">Clear and concise</option><option value="detailed">Detailed explanations</option><option value="step-by-step">Step by step</option></select></div>
     <div className="field"><label htmlFor="spark-language">Language</label><select id="spark-language" value={personalization.language} onChange={event=>setPersonalization(value=>({...value,language:event.target.value}))}><option value="en">English</option><option value="sw">Kiswahili</option></select></div>
@@ -231,9 +233,9 @@ export default function SettingsCenter({onDefaultModelChange,userId,userEmail,on
    <p className="settings-footnote">These preferences are saved to your account. Delivery channels depend on the notification services configured for Spark AI.</p>
   </section>}
   {activeTab==="Models & Access"&&<section className="settings-panel">
-   <h2 className="panel-title">Models & access</h2><p className="panel-description">Your current model catalogue is restricted to approved zero-listed-price models. Model availability and pricing are rechecked before use.</p>
+   <h2 className="panel-title">Models & access</h2><p className="panel-description">Your current model catalogue is restricted to approved direct-provider free-tier models. Model availability and pricing are rechecked before use.</p>
    <div className="model-list">{FREE_CHAT_MODELS.map(model=><article className="model-row" key={model.id}><strong>{model.name}</strong><small>{model.provider} · {model.capabilities.join(" · ")}</small></article>)}</div>
-   <div className="model-policy">Paid models and paid fallbacks are blocked. A zero-listed price does not guarantee provider privacy: none of the current catalogue entries advertises both zero-data-retention and no-training protections. Do not submit confidential or sensitive information.</div>
+   <div className="model-policy">Paid models and paid fallbacks are blocked. Free-tier access does not guarantee provider privacy: provider data-retention and training protections vary by provider. Do not submit confidential or sensitive information.</div>
    <div className="settings-actions"><button className="settings-secondary" onClick={onOpenModelHub}>Review model catalogue <ChevronRight size={13}/></button></div>
   </section>}
   {activeTab==="Usage & Limits"&&<section className="settings-panel">
