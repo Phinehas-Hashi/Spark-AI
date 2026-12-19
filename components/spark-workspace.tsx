@@ -234,6 +234,7 @@ export default function SparkWorkspace() {
   }, [user, active, modelHubRefreshKey]);
 
   if (authLoading || (user && !privilegedCheckDone)) return <main className="auth-shell"><div className="auth-loading">Checking secure workspace access…</div></main>;
+  if(configurationError)return <main className="auth-shell"><div className="auth-panel"><h1>Workspace access needs attention</h1><p>{configurationError}</p><button className="auth-submit" onClick={()=>window.location.reload()}>Retry access check</button></div></main>;
   if(workspaceAccessError)return <main className="auth-shell"><div className="auth-panel"><div className="auth-eyebrow">USER PORTAL ACCESS</div><h1>Access not verified.</h1><p className="auth-subtitle">{workspaceAccessError} Reload this page to retry. Privileged accounts must use their separate private portal.</p><button className="auth-submit" onClick={()=>window.location.reload()}>Retry access check</button></div></main>;
   if (configurationError) return <main className="auth-shell"><div className="auth-panel"><h1>Authentication setup required.</h1><p>{configurationError}</p></div></main>;
   if (!user) return <AuthScreen />;
