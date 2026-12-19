@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useState, type JSX, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
 
 function Inline({ text }: { text: string }) {
@@ -29,7 +29,7 @@ function CodeBlock({ code, language }: { code: string; language: string }) {
 
 export default function SparkMarkdown({ content }: { content: string }) {
   const lines = content.replace(/\r\n/g, "\n").split("\n");
-  const blocks: React.ReactNode[] = [];
+  const blocks: ReactNode[] = [];
   let i = 0;
   while (i < lines.length) {
     const line = lines[i];
